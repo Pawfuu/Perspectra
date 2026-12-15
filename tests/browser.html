@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Perspectra browser checks</title>
+<h1>Perspectra browser checks</h1>
+<pre id="results" aria-live="polite"></pre>
+<iframe title="Application under test" src="../RectifyLA/" width="1200" height="980"></iframe>
+<script type="module">
+  const frame = document.querySelector("iframe");
+  const w = frame.contentWindow;
+  const log = message => document.querySelector("#results").textContent += message + "\n";
+  function check(ok, message) {
+    if (!ok) throw Error(message);
+    log("PASS " + message);
+  }
+  async function until(fn) {
+    const start = performance.now();
+    while (!fn()) {
+      if (performance.now() - start > 10000) throw Error("Timeout waiting for " + fn);
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+  }
+  const id = name => w.document.getElementById(name);
+  const upload = file => {
+    const files = new w.DataTransfer();
+    files.items.add(file);
+    id("imageUpload").files = files.files;
+    id("imageUpload").dispatchEvent(new w.Event("change"));
+  };
+  try {
+    await until(() => id("downloadBtn") && !id("downloadBtn").disabled);
+    const input = id("inputCanvas"), output = id("outputCanvas");
+    check(output.width === 377 && output.height === 285, "sample is 377 × 285");
+    const png = output.toDataURL();
+    const initial = id("srcCoordsText").textContent;
+    const selectTab = name => w.document.querySelector('[data-tab="' + name + '"]').click();
+    selectTab("math-log");
+    const logText = id("augMatrixOut").textContent;
+    check(!id("tab-math-log").hidden && logText.includes("Upper triangular system") &&
+      logText.includes("h8 = ") && logText.includes("Maximum inverse error"), "navigation and actual row log");
+    // Exercise the real handlers without changing the user's clipboard or files.
+    let copied = "";
+    Object.defineProperty(w.navigator, "clipboard", { configurable:true,
+      value:{ writeText:async text => { copied = text; } } });
+    id("copyMathBtn2").click();
+    await until(() => id("copyMathBtn2").textContent === "Copied!");
+    check(copied === logText, "copy handler sends the full computation to a test clipboard");
+    selectTab("studio");
+    const copyButton = id("copyMathBtn"), copyLabel = copyButton.textContent;
+    w.navigator.clipboard.writeText = async () => { throw Error("test rejection"); };
+    copyButton.click();
+    await until(() => !id("errorBox").hidden);
+    check(id("errorBox").textContent === "test rejection" && copyButton.textContent === copyLabel,
+      "clipboard failure shows an error without a success label");
+    w.navigator.clipboard.writeText = async text => { copied = text; };
+    copyButton.click();
+    await until(() => copyButton.textContent === "Copied!");
+    check(id("errorBox").hidden && copied === logText, "successful retry clears the prior clipboard error");
+    id("sampleBtn").click();
+    await until(() => !id("downloadBtn").disabled);
+    check(copyButton.textContent === copyLabel, "document replacement clears previous copy feedback");
+    let rejectOld;
+    w.navigator.clipboard.writeText = () => new Promise((_, reject) => { rejectOld = reject; });
+    copyButton.click();
+    w.navigator.clipboard.writeText = async () => {};
+    copyButton.click();
+    await until(() => copyButton.textContent === "Copied!");
+    rejectOld(Error("late clipboard failure"));
+    await new Promise(resolve => setTimeout(resolve, 0));
+    check(id("errorBox").hidden && copyButton.textContent === "Copied!", "late failure cannot undo a newer copy");
+    delete w.navigator.clipboard;
+    let download;
+    const originalClick = w.HTMLAnchorElement.prototype.click;
+    w.HTMLAnchorElement.prototype.click = function () { download = [this.download, this.href]; };
+    id("downloadBtn").click();
+    await until(() => download);
+    w.HTMLAnchorElement.prototype.click = originalClick;
+    check(download[0] === "Perspectra-Rectified.png" && download[1].startsWith("blob:"),
+      "PNG handler prepares a named blob download, intercepted before disk write");
+    const overlay = input.toDataURL();
+    id("gridToggle").click();
+    check(input.toDataURL() !== overlay && output.toDataURL() === png, "overlay changes only the input");
+    id("gridToggle").click();
+    id("rectifyBtn").click();
+    check(output.toDataURL() === png, "repeat correction is stable");
+    // Synthetic events do not own a hardware pointer.
+    input.setPointerCapture = () => {};
+    function locationOf(x, y) {
+      const r = input.getBoundingClientRect();
+      return {clientX:r.left + (x + 0.5) * r.width / input.width,
+        clientY:r.top + (y + 0.5) * r.height / input.height};
+    }
+    function send(type, position, pointerId = 1) {
+      input.dispatchEvent(new w.PointerEvent(type, {pointerId, ...position}));
+    }
+    function pointer(type, x, y, pointerId = 1) {
+      send(type, locationOf(x,y), pointerId);
+    }
+    const coords = () => id("srcCoordsText").textContent;
+    const reloadSample = async () => {
+      id("sampleBtn").click();
+      await until(() => !id("downloadBtn").disabled);
+    };
+    pointer("pointerdown", 107,60);
+    pointer("pointerup", 107,60);
+    check(coords() === initial && output.toDataURL() === png, "offset click leaves pin unchanged");
+    pointer("pointerdown", 107,60);
+    pointer("pointermove", 147,100);
+    check(coords().startsWith("(135,95)"), "motion preserves original grab offset");
+    pointer("pointerup", 164,127);
+    check(coords().startsWith("(152,122)"), "release uses final coordinates and the same grab offset");
+    await reloadSample();
+    pointer("pointerdown", 95,55);
+    pointer("pointerup", 123,85);
+    check(coords().startsWith("(123,85)"), "release without an intermediate move uses final position");
+    await reloadSample();
+    for (const type of ["pointercancel", "lostpointercapture"]) {
+      pointer("pointerdown", 95,55);
+      pointer("pointermove", 135,70,2);
+      check(id("srcCoordsText").textContent === initial, "ignore second pointer before " + type);
+      pointer("pointermove", 135,70);
+      check(id("downloadBtn").disabled && id("copyMathBtn").disabled, "dirty crop disables exports");
+      pointer(type, 135,70);
+      pointer("pointermove", 100,100);
+      check(id("srcCoordsText").textContent === initial && output.toDataURL() === png, type + " restores crop");
+    }
+    pointer("pointerdown", 95,55);
+    pointer("pointermove", 375,35);
+    pointer("pointerup", 375,35);
+    check(!id("errorBox").hidden && id("qWarp").textContent !== "Successful" &&
+      id("downloadBtn").disabled && id("copyMathBtn2").disabled &&
+      id("matrixHOut").textContent === "—" && output.toDataURL() !== png, "overlap clears stale outputs");
+    pointer("pointerdown", 375,35);
+    const before = input.getBoundingClientRect();
+    const repair = locationOf(130,100), home = locationOf(95,55);
+    send("pointermove", repair);
+    const after = input.getBoundingClientRect();
+    check(before.top === after.top && before.left === after.left && before.width === after.width,
+      "invalid-crop recovery keeps the canvas fixed");
+    send("pointermove", {...repair, clientX:repair.clientX + 1});
+    check(coords().split(")")[0].endsWith(",100"), "one CSS pixel horizontally causes no vertical change");
+    send("pointerup", home);
+    check(id("errorBox").hidden && !id("downloadBtn").disabled && coords() === initial,
+      "recovery commits the intended coordinates");
+    frame.width = 320;
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    check(w.document.documentElement.scrollWidth <= w.innerWidth, "320 px viewport has no page overflow");
+    frame.width = 1200;
+    const c = document.createElement("canvas");
+    c.width = 4032;
+    c.height = 3024;
+    const ctx = c.getContext("2d");
+    ctx.fillStyle = "white";
+    ctx.fillRect(0,0,c.width,c.height);
+    const file = new File([await new Promise(r => c.toBlob(r))], "white.png", {type:"image/png"});
+    upload(file);
+    id("sampleBtn").click();
+    await until(() => !id("downloadBtn").disabled);
+    check(output.width === 377, "sample supersedes pending file");
+    upload(file);
+    await until(() => !id("downloadBtn").disabled);
+    check(input.width === 620 && output.width === 1663 && output.height === 1248 &&
+      id("qualityScore").textContent === "—", "4032 × 3024 white file uses working crop resolution and is unrated");
+    log(id("outSizeText").textContent);
+    const blob = await new Promise(r => output.toBlob(r));
+    const bitmap = await createImageBitmap(blob);
+    check(blob.type === "image/png" && bitmap.width === output.width && bitmap.height === output.height,
+      "PNG encodes and decodes at the output dimensions");
+    bitmap.close();
+    upload(new File(["bad"], "broken.png", {type:"image/png"}));
+    await until(() => !id("errorBox").hidden);
+    check(output.width === 1663 && !id("downloadBtn").disabled, "decode error retains previous document");
+    ctx.fillStyle = "black";
+    for (let x = 0; x < c.width; x += 2) ctx.fillRect(x, 0, 1, c.height);
+    upload(new File([await new Promise(r => c.toBlob(r))], "stripes.png", {type:"image/png"}));
+    await until(() => !id("downloadBtn").disabled);
+    check(id("qualityScore").textContent === "—", "high-resolution alternating stripes are unrated");
+    c.width = 480;
+    c.height = 360;
+    ctx.fillStyle = "white";
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.fillStyle = "black";
+    for (let x = 0; x < c.width; x += 3) ctx.fillRect(x, 0, 1, c.height);
+    upload(new File([await new Promise(r => c.toBlob(r))], "pattern.png", {type:"image/png"}));
+    await until(() => !id("downloadBtn").disabled);
+    for (const [x,y,u,v] of [[67,50,0,0],[412,50,239,0],[412,309,478,0.1],[67,309,239,0.1]]) {
+      pointer("pointerdown", x,y);
+      pointer("pointermove", u,v);
+      pointer("pointerup", u,v);
+    }
+    check(!id("errorBox").hidden && id("downloadBtn").disabled && id("copyMathBtn").disabled &&
+      id("qWarp").textContent !== "Successful" && id("qualityScore").textContent === "—",
+      "collapsed striped crop has no score, success or export");
+    id("sampleBtn").click();
+    await until(() => !id("downloadBtn").disabled);
+    check(output.toDataURL() === png, "reload sample exactly");
+    delete input.setPointerCapture;
+    log("DONE");
+  } catch (error) {
+    log("FAIL " + error.message + " " + error.stack);
+  }
+</script>
+</html>

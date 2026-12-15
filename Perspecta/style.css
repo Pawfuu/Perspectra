@@ -124,6 +124,7 @@ body {
 /* Main Content */
 .main-content {
   flex: 1;
+  min-width: 0;
   padding: 24px 28px;
   max-width: 1280px;
 }
@@ -266,6 +267,7 @@ body {
 }
 
 .surface-card {
+  min-width: 0;
   background: var(--card-bg);
   border: 1px solid var(--border);
   border-radius: 16px;
@@ -316,8 +318,24 @@ canvas {
   max-width: 100%;
   height: auto;
   border-radius: 8px;
+}
+
+#inputCanvas {
   touch-action: none;
   cursor: grab;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.score-ring.unrated {
+  border-color: var(--border);
+}
+
+.inspector-split > * {
+  min-width: 0;
 }
 
 .card-foot {
@@ -539,5 +557,14 @@ canvas {
   .bottom-grid,
   .inspector-split {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Let existing controls wrap instead of pushing the editing surface off screen. */
+@media (max-width: 400px) {
+  .sidebar,
+  .nav-menu,
+  .header-actions {
+    flex-wrap: wrap;
   }
 }

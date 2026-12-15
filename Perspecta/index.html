@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>DocuLens — Intelligent Document Transformation</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Perspectra — Intelligent Document Transformation</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <div class="app-shell">
-    <!-- Left Navigation Sidebar (Matches DocuLens Mockup) -->
+    <!-- Left Navigation Sidebar -->
     <aside class="sidebar">
       <div class="brand-box">
         <div class="logo-icon">
@@ -18,7 +18,7 @@
           </svg>
         </div>
         <div>
-          <span class="brand-name">DocuLens</span>
+          <span class="brand-name">Perspectra</span>
           <span class="brand-sub">MATH 018 • LE2</span>
         </div>
       </div>
@@ -55,16 +55,16 @@
 
       <!-- 4-Step Workflow Pill Bar -->
       <div class="stepper">
-        <div class="step done"><span class="step-dot">✓</span> Upload</div>
+        <div class="step active"><span class="step-dot">1</span> Upload</div>
         <div class="step-line"></div>
-        <div class="step done"><span class="step-dot">✓</span> Adjust Corners</div>
+        <div class="step"><span class="step-dot">2</span> Adjust Corners</div>
         <div class="step-line"></div>
-        <div class="step active"><span class="step-dot">3</span> Rectify (H⁻¹)</div>
+        <div class="step"><span class="step-dot">3</span> Rectify (H⁻¹)</div>
         <div class="step-line"></div>
         <div class="step"><span class="step-dot">4</span> Export</div>
       </div>
 
-      <div id="errorBox" class="error-banner" hidden></div>
+      <div id="errorBox" class="error-banner" role="alert" hidden></div>
 
       <!-- TAB 1: DOCUMENT STUDIO (Main Workspace) -->
       <div id="tab-studio">
@@ -75,11 +75,11 @@
               <h2>Original Image</h2>
               <label class="switch-label">
                 <input type="checkbox" id="gridToggle" checked />
-                <span>Basis Vectors (i', j')</span>
+                <span>Inverse grid (u, v)</span>
               </label>
             </div>
             <div class="canvas-stage">
-              <canvas id="inputCanvas"></canvas>
+              <canvas id="inputCanvas" aria-label="Document with four draggable corner pins"></canvas>
             </div>
             <div class="card-foot">
               <span id="srcCoordsText" class="coord-text">Drag pins to adjust</span>
@@ -88,7 +88,7 @@
 
           <!-- Center Action Arrow Button -->
           <div class="transform-divider">
-            <button type="button" id="rectifyBtn" class="circle-action" title="Compute Homography & Warp">
+            <button type="button" id="rectifyBtn" class="circle-action" title="Compute Homography & Warp" aria-label="Rectify document" disabled>
               →
             </button>
           </div>
@@ -96,8 +96,8 @@
           <!-- Card 2: Rectified Output -->
           <section class="surface-card">
             <div class="card-header">
-              <h2>Rectified Result <span class="status-dot">●</span></h2>
-              <button type="button" id="downloadBtn" class="btn btn-indigo-soft btn-sm">Download PNG</button>
+              <h2>Rectified Result <span class="status-dot" hidden>●</span></h2>
+              <button type="button" id="downloadBtn" class="btn btn-indigo-soft btn-sm" disabled>Download PNG</button>
             </div>
             <div class="canvas-stage">
               <canvas id="outputCanvas"></canvas>
@@ -114,19 +114,19 @@
           <section class="surface-card">
             <div class="card-header">
               <h2>Linear Algebra Inspector</h2>
-              <button type="button" id="copyMathBtn" class="link-btn">Copy Math for PDF →</button>
+              <button type="button" id="copyMathBtn" class="link-btn" disabled>Copy Math for PDF →</button>
             </div>
             <div class="inspector-split">
               <div>
-                <span class="mini-label">Homography Matrix (H)</span>
+                <span class="mini-label">Homography Matrix (H) · rounded</span>
                 <pre id="matrixHOut" class="matrix-box">—</pre>
-                <span class="mini-label" style="margin-top:10px; display:block;">Inverse Matrix (H⁻¹)</span>
+                <span class="mini-label" style="margin-top:10px; display:block;">Inverse Matrix (H⁻¹) · rounded</span>
                 <pre id="matrixHInvOut" class="matrix-box">—</pre>
               </div>
               <div class="basis-panel">
                 <span id="detBadge" class="det-pill">Determinant: —</span>
                 <canvas id="basisPreviewCanvas" width="180" height="160"></canvas>
-                <span class="mini-caption">Transformed Basis Vectors (i' red, j' green)</span>
+                <span class="mini-caption">Local basis at the pin centroid (i′ red, j′ green)</span>
               </div>
             </div>
           </section>
@@ -140,22 +140,23 @@
               <div class="quality-rows">
                 <div class="q-row">
                   <span>Matrix Invertibility</span>
-                  <span id="qInvertible" class="pill-green">Non-Singular</span>
+                  <span id="qInvertible" class="pill-green">—</span>
                 </div>
                 <div class="q-row">
                   <span>Perspective Correction</span>
-                  <span id="qWarp" class="pill-green">Successful</span>
+                  <span id="qWarp" class="pill-green">—</span>
                 </div>
                 <div class="q-row">
                   <span>Pixel Interpolation</span>
                   <span class="pill-indigo">Bilinear Smooth</span>
                 </div>
+                <span id="qualityTip" class="mini-label"></span>
               </div>
               <div class="score-ring-wrap">
-                <div class="score-ring">
-                  <span id="qualityScore">98%</span>
+                <div class="score-ring unrated">
+                  <span id="qualityScore">—</span>
                 </div>
-                <span class="mini-caption">Quality Score</span>
+                <span class="mini-caption">Quality estimate</span>
               </div>
             </div>
           </section>
@@ -166,11 +167,11 @@
       <div id="tab-math-log" hidden>
         <section class="surface-card">
           <div class="card-header">
-            <h2>Full 8×9 Augmented Linear System [A | b] (DLT Equations)</h2>
-            <button type="button" id="copyMathBtn2" class="btn btn-primary btn-sm">Copy All Steps</button>
+            <h2>Full 8×9 Augmented Linear System [A | b] (normalized coordinates)</h2>
+            <button type="button" id="copyMathBtn2" class="btn btn-primary btn-sm" disabled>Copy All Steps</button>
           </div>
           <p class="helper-desc">
-            Each of the 4 corner pairs generates 2 linear equations, forming an 8×8 system solved via Gaussian Elimination with Partial Pivoting.
+            Each corner pair contributes two equations. We center and scale both sets of points, solve with scaled partial pivoting, then convert the solution back to pixels.
           </p>
           <pre id="augMatrixOut" class="matrix-box large">—</pre>
         </section>
@@ -178,6 +179,6 @@
     </main>
   </div>
 
-  <script src="math.js"></script>
-  <script src="app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
+</html>
