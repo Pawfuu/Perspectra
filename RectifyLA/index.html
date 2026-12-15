@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>DocuLens — Intelligent Document Transformation</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Navigation Sidebar (Matches DocuLens Mockup) -->
+    <aside class="sidebar">
+      <div class="brand-box">
+        <div class="logo-icon">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+        </div>
+        <div>
+          <span class="brand-name">DocuLens</span>
+          <span class="brand-sub">MATH 018 • LE2</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-item active" data-tab="studio">
+          <span>⌂</span> Document Studio
+        </button>
+        <button class="nav-item" data-tab="math-log">
+          <span>⊞</span> Full Matrix Log
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <p class="tagline">See beyond the page.</p>
+        <p class="sub-tag">Pure Linear Algebra Engine • Zero Math Libraries</p>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+      <!-- Top Hero & Step Indicator -->
+      <header class="hero-header">
+        <div>
+          <h1>Capture. Rectify. Extract. Learn.</h1>
+          <p>Drag the 4 corner pins onto any tilted document to compute its 3×3 Homography Matrix.</p>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="uploadTrigger" class="btn btn-primary">+ Upload Photo</button>
+          <input type="file" id="imageUpload" accept="image/*" hidden />
+          <button type="button" id="sampleBtn" class="btn btn-outline">Load Sample</button>
+        </div>
+      </header>
+
+      <!-- 4-Step Workflow Pill Bar -->
+      <div class="stepper">
+        <div class="step done"><span class="step-dot">✓</span> Upload</div>
+        <div class="step-line"></div>
+        <div class="step done"><span class="step-dot">✓</span> Adjust Corners</div>
+        <div class="step-line"></div>
+        <div class="step active"><span class="step-dot">3</span> Rectify (H⁻¹)</div>
+        <div class="step-line"></div>
+        <div class="step"><span class="step-dot">4</span> Export</div>
+      </div>
+
+      <div id="errorBox" class="error-banner" hidden></div>
+
+      <!-- TAB 1: DOCUMENT STUDIO (Main Workspace) -->
+      <div id="tab-studio">
+        <div class="workspace-grid">
+          <!-- Card 1: Original Skewed Image -->
+          <section class="surface-card">
+            <div class="card-header">
+              <h2>Original Image</h2>
+              <label class="switch-label">
+                <input type="checkbox" id="gridToggle" checked />
+                <span>Basis Vectors (i', j')</span>
+              </label>
+            </div>
+            <div class="canvas-stage">
+              <canvas id="inputCanvas"></canvas>
+            </div>
+            <div class="card-foot">
+              <span id="srcCoordsText" class="coord-text">Drag pins to adjust</span>
+            </div>
+          </section>
+
+          <!-- Center Action Arrow Button -->
+          <div class="transform-divider">
+            <button type="button" id="rectifyBtn" class="circle-action" title="Compute Homography & Warp">
+              →
+            </button>
+          </div>
+
+          <!-- Card 2: Rectified Output -->
+          <section class="surface-card">
+            <div class="card-header">
+              <h2>Rectified Result <span class="status-dot">●</span></h2>
+              <button type="button" id="downloadBtn" class="btn btn-indigo-soft btn-sm">Download PNG</button>
+            </div>
+            <div class="canvas-stage">
+              <canvas id="outputCanvas"></canvas>
+            </div>
+            <div class="card-foot">
+              <span id="outSizeText" class="coord-text">Output: —</span>
+            </div>
+          </section>
+        </div>
+
+        <!-- Bottom Row: Linear Algebra Inspector + Document Quality Report -->
+        <div class="bottom-grid">
+          <!-- Linear Algebra Inspector -->
+          <section class="surface-card">
+            <div class="card-header">
+              <h2>Linear Algebra Inspector</h2>
+              <button type="button" id="copyMathBtn" class="link-btn">Copy Math for PDF →</button>
+            </div>
+            <div class="inspector-split">
+              <div>
+                <span class="mini-label">Homography Matrix (H)</span>
+                <pre id="matrixHOut" class="matrix-box">—</pre>
+                <span class="mini-label" style="margin-top:10px; display:block;">Inverse Matrix (H⁻¹)</span>
+                <pre id="matrixHInvOut" class="matrix-box">—</pre>
+              </div>
+              <div class="basis-panel">
+                <span id="detBadge" class="det-pill">Determinant: —</span>
+                <canvas id="basisPreviewCanvas" width="180" height="160"></canvas>
+                <span class="mini-caption">Transformed Basis Vectors (i' red, j' green)</span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Document Quality Report -->
+          <section class="surface-card">
+            <div class="card-header">
+              <h2>Document Quality Report</h2>
+            </div>
+            <div class="quality-split">
+              <div class="quality-rows">
+                <div class="q-row">
+                  <span>Matrix Invertibility</span>
+                  <span id="qInvertible" class="pill-green">Non-Singular</span>
+                </div>
+                <div class="q-row">
+                  <span>Perspective Correction</span>
+                  <span id="qWarp" class="pill-green">Successful</span>
+                </div>
+                <div class="q-row">
+                  <span>Pixel Interpolation</span>
+                  <span class="pill-indigo">Bilinear Smooth</span>
+                </div>
+              </div>
+              <div class="score-ring-wrap">
+                <div class="score-ring">
+                  <span id="qualityScore">98%</span>
+                </div>
+                <span class="mini-caption">Quality Score</span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <!-- TAB 2: FULL 8x9 AUGMENTED MATRIX LOG (For Section 7 of PDF) -->
+      <div id="tab-math-log" hidden>
+        <section class="surface-card">
+          <div class="card-header">
+            <h2>Full 8×9 Augmented Linear System [A | b] (DLT Equations)</h2>
+            <button type="button" id="copyMathBtn2" class="btn btn-primary btn-sm">Copy All Steps</button>
+          </div>
+          <p class="helper-desc">
+            Each of the 4 corner pairs generates 2 linear equations, forming an 8×8 system solved via Gaussian Elimination with Partial Pivoting.
+          </p>
+          <pre id="augMatrixOut" class="matrix-box large">—</pre>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script src="math.js"></script>
+  <script src="app.js"></script>
+</body>
