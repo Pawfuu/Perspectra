@@ -14,10 +14,10 @@ The complete workspace initially contained one directory, `RectifyLA/`, with fou
 
 | Source | Responsibility and data flow |
 | --- | --- |
-| [index.html](../RectifyLA/index.html) | Defines the sidebar, Studio, matrix log, three canvases and controls. Loads two classic scripts in order at lines 181–182, after the markup. |
-| [style.css](../RectifyLA/style.css) | Flex shell, grid cards, canvas sizing, status styles and one responsive breakpoint at 900 px. |
-| math.js ([current module](../RectifyLA/js/math.js)) | Five DOM-free functions. `getHomography` constructs two equations per point pair. `solveGauss` copies the augmented system, pivots, eliminates and back-substitutes. `det3x3`, `invert3x3` and `transformPoint` implement cofactor expansion, adjugate inversion and homogeneous division. |
-| app.js ([current entry point](../RectifyLA/js/app.js)) | Owns `sourceImage`, four ordered corners and `draggingIndex`. Handles loading, drawing, sampling, the inspector, tabs, clipboard and PNG export. Calls `loadSampleDocument()` once at startup. |
+| [index.html](../Perspecta/index.html) | Defines the sidebar, Studio, matrix log, three canvases and controls. Loads two classic scripts in order at lines 181–182, after the markup. |
+| [style.css](../Perspecta/style.css) | Flex shell, grid cards, canvas sizing, status styles and one responsive breakpoint at 900 px. |
+| math.js ([current module](../Perspecta/js/math.js)) | Five DOM-free functions. `getHomography` constructs two equations per point pair. `solveGauss` copies the augmented system, pivots, eliminates and back-substitutes. `det3x3`, `invert3x3` and `transformPoint` implement cofactor expansion, adjugate inversion and homogeneous division. |
+| app.js ([current entry point](../Perspecta/js/app.js)) | Owns `sourceImage`, four ordered corners and `draggingIndex`. Handles loading, drawing, sampling, the inspector, tabs, clipboard and PNG export. Calls `loadSampleDocument()` once at startup. |
 
 **Image path.** A file goes through FileReader, an Image, a resized canvas, a PNG data URL and another Image. The sample starts with a generated canvas. Both paths reach `applyLoadedImage`, which installs the scaled source, sets pins and runs `rectifyImage`. A pointer release, the arrow or the overlay checkbox runs correction again.
 
@@ -211,9 +211,27 @@ The current app demonstrates manual matrix operations, linear systems, eliminati
 
 **No remaining blocker was reproduced in the Phase 1.1 checks.** The quality estimate still needs calibration on real pages. The tests do not establish physical touch behavior, permission handling by the operating system or performance on resource-constrained phones. No Phase 2 work was started.
 
-### Remaining work
+### Remaining work at the end of Phase 1.1
 
 1. [ ] **Validate on real devices.** Profile large images and calibrate the quality estimates on varied documents. Test touchscreen capture, clipboard permissions, disk saving, mobile memory and other browser engines.
 2. [ ] **Adapt the interface** in a later pass (M4, M5). Add keyboard pin editing and interactive step navigation. Retest all seven widths, physical touch, keyboard, screen readers and zoom.
 3. [ ] **Add editable extraction and export** in a later pass. Pin and acknowledge Tesseract.js and its worker, core and language data if used. Document any DOCX dependency and network requirements. Verify recognition, cancellation, editing and exported text in a document reader. Keep PNG available if OCR fails.
 4. [ ] **Prepare exam evidence.** Include source, run guide, dependency and source acknowledgments, screenshots and a PDF covering title and members, introduction, objectives, mathematics, methodology, demonstration, sample computations, conclusion and references. Confirm each member can explain the implementation.
+
+## Phase 3 Studio and Math Explorer
+
+- [x] Repair test imports, the browser frame URL and current documentation links after the folder changed to `Perspecta/`. The original two Node suites failed to resolve their imports. All 29 original tests passed after the path fix.
+- [x] Replace the old shell with responsive cards, a branded sidebar and phone navigation, SVG controls, a five-step progress indicator, independent scrolling logs and collapsible matrix previews. Display only implemented destinations.
+- [x] Add keyboard coordinates, reset, comparison and an enlarged clean result. Preserve pixel-center conversion, pointer ownership, offsets and cancellation. Keep `math.js` and `geometry.js` byte-for-byte identical. The sample retains its original pins and 377 × 285 output.
+- [x] Reuse the analyzer’s measured contributions for brightness, contrast and edge detail. Suppress percentages on unrated images. Keep the scoring thresholds and computation intact.
+- [x] Add local English OCR with progress, cancellation, retry, an editable plain-text result, copy and TXT export. Protect edits and reject stale jobs. See [dependencies](../README.md#dependencies).
+- [x] Exercise the required widths and three extra widths. Add new regressions for stale corrections, cancelled recognition and failed re-extraction.
+- [ ] Repeat both browser suites after the final refinements. Check real touch, permission prompts, saved files, other engines, screen readers and larger classroom photos on mobile hardware.
+
+| Check | Evidence |
+| --- | --- |
+| Node.js 24.18.0 | 32 tests passed. This includes the original 29, extended quality assertions and three new asynchronous state tests. |
+| Brave on Windows, first pass | All 32 existing browser checks passed. A native mouse drag moved a pin in a 390 px frame. Clipboard and file saving were intercepted in tests. |
+| Responsive checks in Brave | Passed at 360, 390, 768, 1024, 1440 and 1920 CSS pixels, plus 320, 861 and 1280. Checks included viewport overflow, panel placement, controls, coordinates, reset, compare, enlargement, phone tabs and internal matrix scrolling. |
+| OCR and TXT in Brave | Cancellation, sample recognition, editing, intercepted copy, UTF-8 blob text and clear passed. The OCR engine read “Linear Algebra” but misread some body text and matrix entries. Review is necessary. |
+| Follow-up | Visual inspection found a tablet sidebar scrollbar and full-width bars despite lower numeric percentages. Corrected the artwork margins and bar selector. Also refined pending and invalid states, grid arrows and mobile result spacing. Added browser assertions for sidebar overflow, the bars and blank-page failure. Browser access was lost before rerunning these changes. Both bundled WebAssembly variants returned empty text on a blank image in a separate Node check. |

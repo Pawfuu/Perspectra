@@ -4,7 +4,7 @@
 <title>Perspectra browser checks</title>
 <h1>Perspectra browser checks</h1>
 <pre id="results" aria-live="polite"></pre>
-<iframe title="Application under test" src="../RectifyLA/" width="1200" height="980"></iframe>
+<iframe title="Application under test" src="../Perspecta/" width="1200" height="980"></iframe>
 <script type="module">
   const frame = document.querySelector("iframe");
   const w = frame.contentWindow;
@@ -82,6 +82,7 @@
     check(input.toDataURL() !== overlay && output.toDataURL() === png, "overlay changes only the input");
     id("gridToggle").click();
     id("rectifyBtn").click();
+    await until(() => !id("downloadBtn").disabled);
     check(output.toDataURL() === png, "repeat correction is stable");
     // Synthetic events do not own a hardware pointer.
     input.setPointerCapture = () => {};
@@ -121,12 +122,14 @@
       pointer("pointermove", 135,70);
       check(id("downloadBtn").disabled && id("copyMathBtn").disabled, "dirty crop disables exports");
       pointer(type, 135,70);
+      await until(() => !id("downloadBtn").disabled);
       pointer("pointermove", 100,100);
       check(id("srcCoordsText").textContent === initial && output.toDataURL() === png, type + " restores crop");
     }
     pointer("pointerdown", 95,55);
     pointer("pointermove", 375,35);
     pointer("pointerup", 375,35);
+    await until(() => !id("errorBox").hidden);
     check(!id("errorBox").hidden && id("qWarp").textContent !== "Successful" &&
       id("downloadBtn").disabled && id("copyMathBtn2").disabled &&
       id("matrixHOut").textContent === "—" && output.toDataURL() !== png, "overlap clears stale outputs");
@@ -140,6 +143,7 @@
     send("pointermove", {...repair, clientX:repair.clientX + 1});
     check(coords().split(")")[0].endsWith(",100"), "one CSS pixel horizontally causes no vertical change");
     send("pointerup", home);
+    await until(() => !id("downloadBtn").disabled);
     check(id("errorBox").hidden && !id("downloadBtn").disabled && coords() === initial,
       "recovery commits the intended coordinates");
     frame.width = 320;
@@ -187,6 +191,7 @@
       pointer("pointerdown", x,y);
       pointer("pointermove", u,v);
       pointer("pointerup", u,v);
+      await until(() => !id("rectifyBtn").hasAttribute("aria-busy"));
     }
     check(!id("errorBox").hidden && id("downloadBtn").disabled && id("copyMathBtn").disabled &&
       id("qWarp").textContent !== "Successful" && id("qualityScore").textContent === "—",

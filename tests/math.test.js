@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   basisAt, checkMapping, det3x3, getHomography, invert3x3, multiply, solveGauss, transformPoint
-} from "../RectifyLA/js/math.js";
+} from "../Perspecta/js/math.js";
 import {
   destination, fromDisplay, orderCorners, rectangle, toDisplay, validateQuad
-} from "../RectifyLA/js/geometry.js";
+} from "../Perspecta/js/geometry.js";
 
 function close(actual, expected, tol = 1e-9) {
   assert.ok(Math.abs(actual - expected) <= tol, actual + " vs " + expected);

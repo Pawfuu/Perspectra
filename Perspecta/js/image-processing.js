@@ -100,24 +100,34 @@ export function loadSampleDocument() {
   const page = surface(size);
   page.fillStyle = "white";
   page.fillRect(0, 0, size.width, size.height);
-  page.fillStyle = "#1e1b4b";
-  page.font = "bold 18px sans-serif";
-  page.fillText("Linear Algebra — MATH 018", 42, 65);
-  page.font = "15px monospace";
-  page.fillStyle = "#334155";
-  page.fillText("A = [ 1  2  3 ]", 42, 103);
-  page.fillText("    [ 0  1  4 ]", 42, 127);
-  page.fillText("    [ 0  0  1 ]", 42, 151);
-  page.fillText("det(A) = 1  |  H^-1 Mapping", 42, 202);
-  page.strokeStyle = "#4f46e5";
+  page.fillStyle = "#6445cc";
+  page.font = "bold 12px Arial";
+  page.fillText("MATH 018", 30, 36);
+  page.fillText("LECTURE NOTES", 243, 36);
+  page.fillRect(30, 48, 317, 2);
+  page.fillStyle = "#1b1938";
+  page.font = "bold 28px Arial";
+  page.fillText("Linear Algebra", 30, 87);
+  page.font = "17px Arial";
+  page.fillText("Matrices and determinants", 30, 113);
+  page.fillStyle = "#f2f0fc";
+  page.fillRect(30, 132, 317, 94);
+  page.fillStyle = "#17152d";
+  page.font = "bold 18px monospace";
+  page.fillText("A =", 46, 185);
+  ["1  2  3", "0  1  4", "0  0  1"].forEach((row, k) => page.fillText(row, 99, 162 + 23 * k));
+  page.strokeStyle = "#6545df";
   page.lineWidth = 2;
-  page.strokeRect(25, 34, size.width - 51, 190);
+  page.stroke(new Path2D("M96 147H89V212H96 M178 147H185V212H178"));
+  page.fillText("det(A) = 1", 212, 185);
+  page.font = "16px Arial";
+  page.fillText("The matrix is invertible.", 30, 255);
 
   // Project the entire flat page, including its text, through one mapping.
   const photo = surface({ width: 480, height: 360 });
   const { inverse } = getHomography(rectangle(size), corners);
   const flat = page.getImageData(0, 0, size.width, size.height);
-  const { data } = warp(flat, size, photo.canvas, inverse, [226,232,240,255]);
+  const { data } = warp(flat, size, photo.canvas, inverse, [230,231,241,255]);
   photo.putImageData(new ImageData(data, 480, 360), 0, 0);
   return prepare(photo.canvas, photo.canvas, corners);
 }

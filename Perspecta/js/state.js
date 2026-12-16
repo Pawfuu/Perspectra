@@ -6,8 +6,14 @@ export function createState() {
     image: null, corners: [], imageRevision: 0, rectificationRevision: 0,
     result: null, extractedText: "", textEdited: false, ocrProgress: null,
     processing: null, error: "", copyFeedback: null, loadId: 0, drag: null,
-    view: "studio", grid: true, exported: false
+    view: "studio", panel: "adjust", grid: true, compare: false, exported: false,
+    ocrDone: false, ocrError: "", exporting: false, message: ""
   };
+}
+
+export function cancelOCR(state) {
+  state.ocrProgress?.controller?.abort();
+  state.ocrProgress = null;
 }
 
 function invalidate(state) {
@@ -15,34 +21,66 @@ function invalidate(state) {
   state.result = null; // Includes the solution, log, pixels and quality report.
   state.extractedText = "";
   state.textEdited = false;
-  state.ocrProgress = null;
+  cancelOCR(state);
+  state.ocrDone = state.compare = state.exporting = false;
+  state.ocrError = state.message = "";
   state.exported = false;
   state.copyFeedback = null;
   state.error = "";
 }
 
-export function correct(state) {
+export function clearImage(state, confirmDiscard) {
+  if (state.textEdited && !confirmDiscard()) return;
+  state.loadId++;
+  invalidate(state);
+  state.imageRevision++;
+  state.image = state.processing = state.drag = null;
+  state.corners = [];
+  state.panel = "adjust";
+}
+
+export function setCorners(state, corners, confirmDiscard, beforeCompute) {
   if (!state.image || state.processing || state.drag) return;
+  if (state.corners.every(([x,y], i) => x === corners[i][0] && y === corners[i][1])) return;
+  if (state.textEdited && !confirmDiscard()) return;
+  invalidate(state);
+  state.corners = corners;
+  return correct(state, beforeCompute);
+}
+
+export async function correct(state, beforeCompute) {
+  if (!state.image || state.processing || state.drag || state.ocrProgress) return;
+  const id = state.loadId;
   state.processing = "rectifying";
+  state.compare = false;
+  state.message = "";
   state.copyFeedback = null;
   try {
+    // Let the pending state paint before the synchronous pixel loop.
+    if (beforeCompute) await beforeCompute();
+    if (state.loadId !== id) return;
     const result = rectifyImage(state.image, state.corners);
     result.quality = analyzeQuality(result.pixels);
     state.result = result;
     state.error = "";
   } catch (error) {
+    if (id !== state.loadId) return;
     state.result = null;
+    state.panel = "adjust";
     state.exported = false;
     state.error = error.message;
   } finally {
-    state.processing = null;
+    if (state.loadId === id) state.processing = null;
   }
 }
 
 // A failed or superseded decode never clears the previous document or edits.
-export async function replaceImage(state, load, confirmDiscard) {
+export async function replaceImage(state, load, confirmDiscard, beforeCompute) {
   const id = ++state.loadId;
   if (state.drag) finishDrag(state, state.drag.pointerId, true);
+  cancelOCR(state);
+  state.exporting = false;
+  state.message = "";
   state.processing = "loading";
   state.copyFeedback = null;
   state.error = "";
@@ -54,13 +92,14 @@ export async function replaceImage(state, load, confirmDiscard) {
     state.imageRevision++;
     state.image = image;
     state.corners = image.corners;
+    state.panel = "adjust";
   } catch (error) {
     if (id === state.loadId) state.error = "Unable to load image. " + error.message;
     return;
   } finally {
     if (id === state.loadId) state.processing = null;
   }
-  correct(state);
+  return correct(state, beforeCompute);
 }
 
 export function startDrag(state, pointerId, index, press) {
@@ -79,21 +118,21 @@ export function movePin(state, pointerId, point, confirmDiscard) {
       state.drag = null;
       return;
     }
-    const { corners, result, extractedText, textEdited, ocrProgress, exported, error } = state;
-    drag.previous = { corners, result, extractedText, textEdited, ocrProgress, exported, error };
-    drag.banner = state.copyFeedback?.error || error;
+    const { corners, result, extractedText, textEdited, ocrDone, ocrError, exported, error } = state;
+    drag.previous = { corners, result, extractedText, textEdited, ocrDone, ocrError, exported, error };
+    drag.banner = state.copyFeedback?.error || error || ocrError;
     invalidate(state);
   }
   state.corners = state.corners.map((p, i) => i === drag.index ? point : p);
 }
 
-export function finishDrag(state, pointerId, cancel = false) {
+export function finishDrag(state, pointerId, cancel = false, beforeCompute) {
   const drag = state.drag;
   if (!drag || drag.pointerId !== pointerId) return;
   state.drag = null;
   if (!drag.previous) return;
   if (cancel) Object.assign(state, drag.previous);
-  else correct(state);
+  else return correct(state, beforeCompute);
 }
 
 // Async exports must still refer to the same successful crop and request.

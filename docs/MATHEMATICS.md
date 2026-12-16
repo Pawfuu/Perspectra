@@ -4,7 +4,7 @@ The model assumes one flat page and a pinhole-like perspective view. It cannot i
 
 ## 1. Validate the page before solving
 
-[Geometry](../RectifyLA/js/geometry.js) accepts four finite points inside the decoded image. For an unordered initial set, sort by angle around the centroid and start near the top left using minimum x + y. This starting-corner heuristic cannot infer reading orientation. During editing the pin labels stay fixed. Reordering a crossed drag would silently change which edges correspond.
+[Geometry](../Perspecta/js/geometry.js) accepts four finite points inside the decoded image. For an unordered initial set, sort by angle around the centroid and start near the top left using minimum x + y. This starting-corner heuristic cannot infer reading orientation. During editing the pin labels stay fixed. Reordering a crossed drag would silently change which edges correspond.
 
 For each consecutive pair of edge vectors a and b, calculate the signed cross product aₓbᵧ − aᵧbₓ. Four positive turns in the screen coordinate system indicate a strictly convex clockwise boundary. Mixed signs indicate a fold or crossing. A small absolute cross product relative to ‖a‖‖b‖ indicates nearly collinear edges.
 
@@ -31,7 +31,7 @@ Canvas display coordinates measure from the outside edge. To show source center 
 
 ## 3. Center and scale each point set
 
-[The engine](../RectifyLA/js/math.js) normalizes source and destination separately. Compute centroid (cₓ,cᵧ), mean Euclidean distance d to that centroid and s = √2/d. Apply this matrix to each homogeneous point.
+[The engine](../Perspecta/js/math.js) normalizes source and destination separately. Compute centroid (cₓ,cᵧ), mean Euclidean distance d to that centroid and s = √2/d. Apply this matrix to each homogeneous point.
 
 ```text
 T = [ s  0  −s cₓ ]
@@ -91,7 +91,7 @@ For each direction, w is affine in position. On a convex polygon its extrema occ
 
 ## 6. Inverse-map every output pixel
 
-[Image processing](../RectifyLA/js/image-processing.js) starts at each integer output center (u,v), evaluates H⁻¹[u,v,1]ᵀ and divides by its third component. Visiting all destinations prevents holes that forward scattering can leave. Tiny roundoff at a border is clamped. A genuinely out-of-bounds mapping aborts the correction. Only the synthetic photo generator deliberately fills areas outside the paper with background color.
+[Image processing](../Perspecta/js/image-processing.js) starts at each integer output center (u,v), evaluates H⁻¹[u,v,1]ᵀ and divides by its third component. Visiting all destinations prevents holes that forward scattering can leave. Tiny roundoff at a border is clamped. A genuinely out-of-bounds mapping aborts the correction. Only the synthetic photo generator deliberately fills areas outside the paper with background color.
 
 For fractional working coordinates (x,y), set i = floor(x), j = floor(y), α = x − i and β = y − j. For each RGB channel interpolate the top and bottom pairs and then interpolate between them.
 

@@ -32,19 +32,32 @@ export function mathSummary({ corners, target, H, inverse, determinant, log }) {
   ].join("\n");
 }
 
-export async function copyMath(result) {
-  if (!navigator.clipboard) throw new Error("Clipboard unavailable. Select the Full Matrix Log to copy it manually.");
-  await navigator.clipboard.writeText(mathSummary(result));
+export async function copyText(text) {
+  if (!navigator.clipboard) throw new Error("Clipboard unavailable. Select the text and copy it manually.");
+  await navigator.clipboard.writeText(text);
+}
+
+export function copyMath(result) {
+  return copyText(mathSummary(result));
 }
 
 export async function downloadPNG(canvas, isCurrent) {
   const blob = await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
   if (!isCurrent()) return;
   if (!blob) throw new Error("Unable to encode the corrected PNG.");
+  download(blob, "Perspectra-Rectified.png");
+}
+
+export function downloadText(text) {
+  if (!text.trim()) throw new Error("There is no text to export.");
+  download(new Blob([text], { type: "text/plain;charset=utf-8" }), "Perspectra-Text.txt");
+}
+
+function download(blob, name) {
   const url = URL.createObjectURL(blob);
   try {
     const link = document.createElement("a");
-    link.download = "Perspectra-Rectified.png";
+    link.download = name;
     link.href = url;
     link.click();
   } finally {

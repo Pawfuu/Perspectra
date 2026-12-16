@@ -38,8 +38,10 @@ export function analyzeQuality({ data, width, height }) {
     [contrast / 45, "Improve text contrast."],
     [edges / 25, "Check focus and hold the camera steady."]
   ];
+  // Share the same capped contributions with the report, before sorting by weakness.
+  const contributions = checks.map(([value]) => Math.min(1, value));
   checks.sort((a, b) => a[0] - b[0]);
   const score = Math.round(100 * checks.reduce((s, [value]) => s + Math.min(1, value), 0) / checks.length);
   const tip = checks[0][0] < 1 ? checks[0][1] : "Review small text at full size.";
-  return { ...metrics, score, tip };
+  return { ...metrics, score, contributions, tip };
 }

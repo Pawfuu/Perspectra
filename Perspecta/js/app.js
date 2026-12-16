@@ -1,40 +1,176 @@
 import { distance, fromDisplay, toDisplay } from "./geometry.js";
 import { loadFile, loadSampleDocument } from "./image-processing.js";
-import { copyMath, downloadPNG } from "./export.js";
-import { byId, drawInput, input, output, render, showFeedback, showView } from "./ui.js";
+import { copyMath, copyText, downloadPNG, downloadText } from "./export.js";
+import { extractText } from "./ocr.js";
+import { byId, compact, drawInput, input, output, render, showFeedback, tabs } from "./ui.js";
 import {
-  correct, createState, currentResultGuard, finishDrag, movePin, replaceImage, startDrag
+  cancelOCR, clearImage, correct, createState, currentResultGuard, finishDrag, movePin,
+  replaceImage, setCorners, startDrag
 } from "./state.js";
 
 const state = createState();
+const refresh = () => render(state);
 const confirmDiscard = () => window.confirm("Discard manually edited text and continue?");
+const beforeCompute = () => {
+  refresh();
+  return new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+};
+
+function announce(message) {
+  state.message = message;
+  showFeedback(state);
+  setTimeout(() => {
+    if (state.message === message) {
+      state.message = "";
+      showFeedback(state);
+    }
+  }, 3500);
+}
+
+function reportError(error) {
+  state.error = error.message;
+  state.copyFeedback = null;
+  showFeedback(state);
+}
+
+function menu(open) {
+  byId("menu").setAttribute("aria-expanded", String(open));
+  byId("nav").classList.toggle("open", open);
+}
+byId("menu").onclick = () => menu(!byId("nav").classList.contains("open"));
+document.addEventListener("click", e => {
+  if (!e.target.closest(".sidebar")) menu(false);
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape" && byId("nav").classList.contains("open")) {
+    menu(false);
+    byId("menu").focus();
+  }
+});
+byId("nav").addEventListener("focusout", e => {
+  if (e.relatedTarget && !e.relatedTarget.closest(".sidebar")) menu(false);
+});
+
+function navigate(view, panel = state.panel) {
+  menu(false);
+  state.view = view;
+  state.panel = panel;
+  refresh();
+  byId("main").focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+for (const button of document.querySelectorAll(".nav-item")) {
+  button.onclick = () => navigate(button.dataset.tab);
+}
+byId("backStudio").onclick = () => navigate("studio");
+byId("exploreBtn").onclick = () => navigate("math-log");
+byId("editBtn").onclick = () => navigate("studio", "adjust");
+tabs.forEach((tab, index) => {
+  tab.onclick = () => {
+    state.panel = tab.getAttribute("aria-controls");
+    refresh();
+    tab.focus();
+  };
+  tab.onkeydown = e => {
+    const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[e.key];
+    if (target === undefined) return;
+    e.preventDefault();
+    tabs[(target + tabs.length) % tabs.length].click();
+  };
+});
+function layout() {
+  menu(false);
+  if (compact.matches && state.ocrProgress) state.panel = "text";
+  byId("inspector").open = !compact.matches;
+  refresh();
+}
+compact.addEventListener("change", layout);
+new ResizeObserver(() => drawInput(state)).observe(input);
 
 async function openDocument(load) {
-  const pending = replaceImage(state, load, confirmDiscard);
+  const pending = replaceImage(state, load, confirmDiscard, beforeCompute);
   const request = state.loadId;
-  render(state);
+  refresh();
   await pending;
-  if (state.loadId === request) render(state);
+  if (state.loadId === request) refresh();
 }
 
 const fileInput = byId("imageUpload");
-byId("uploadTrigger").addEventListener("click", () => {
+byId("uploadTrigger").onclick = byId("chooseFile").onclick = () => {
   fileInput.value = "";
   fileInput.click();
-});
-fileInput.addEventListener("change", () => {
+};
+fileInput.onchange = () => {
   const file = fileInput.files[0];
   if (file) openDocument(() => loadFile(file));
-});
-byId("sampleBtn").addEventListener("click", () => openDocument(loadSampleDocument));
-byId("rectifyBtn").addEventListener("click", () => {
-  correct(state);
-  render(state);
-});
-byId("gridToggle").addEventListener("change", event => {
+};
+byId("sampleBtn").onclick = byId("mobileSample").onclick = () => {
+  navigate("studio");
+  openDocument(loadSampleDocument);
+};
+byId("clearBtn").onclick = () => {
+  clearImage(state, confirmDiscard);
+  refresh();
+  if (!state.image) byId("chooseFile").focus();
+};
+byId("rectifyBtn").onclick = async () => {
+  const id = state.loadId;
+  await correct(state, beforeCompute);
+  if (id !== state.loadId) return;
+  if (state.result && compact.matches && state.view === "studio") {
+    navigate("studio", "preview");
+  } else {
+    refresh();
+    if (state.result) announce("Document rectified. Quality analysis complete.");
+  }
+};
+byId("resetBtn").onclick = async () => {
+  await setCorners(state, state.image.corners, confirmDiscard, beforeCompute);
+  refresh();
+};
+byId("gridToggle").onchange = event => {
   state.grid = event.target.checked;
   drawInput(state);
-});
+};
+byId("compareBtn").onclick = () => {
+  state.compare = !state.compare;
+  refresh();
+};
+for (const btn of document.querySelectorAll("[data-close]")) btn.onclick = () => btn.closest("dialog").close();
+byId("expandBtn").onclick = () => {
+  const zoom = byId("largeCanvas");
+  zoom.width = output.width;
+  zoom.height = output.height;
+  zoom.getContext("2d").drawImage(output, 0, 0);
+  byId("zoom").showModal();
+};
+byId("zoom").onclose = () => { byId("largeCanvas").width = 0; };
+
+const fields = [...document.querySelectorAll("#pinForm input")];
+byId("coordinatesBtn").onclick = () => {
+  const { source, pixels } = state.image;
+  byId("sourceSize").textContent = "Source " + source.width + " × " + source.height +
+    " px · Working image " + pixels.width + " × " + pixels.height + " px";
+  fields.forEach((field, k) => {
+    field.max = (k % 2 ? source.height : source.width) - 1;
+    field.value = state.corners[Math.floor(k / 2)][k % 2];
+  });
+  byId("pins").showModal();
+  fields[0].focus();
+};
+byId("pinForm").onkeydown = e => {
+  if (e.target.tagName !== "INPUT" || !["ArrowUp","ArrowDown"].includes(e.key)) return;
+  e.preventDefault();
+  const value = Number(e.target.value) + (e.key === "ArrowUp" ? 1 : -1);
+  e.target.value = Math.max(0, Math.min(Number(e.target.max), value));
+};
+byId("pinForm").onsubmit = async e => {
+  e.preventDefault();
+  const points = state.corners.map((_, k) => [fields[2*k].valueAsNumber, fields[2*k+1].valueAsNumber]);
+  byId("pins").close();
+  await setCorners(state, points, confirmDiscard, beforeCompute);
+  refresh();
+};
 
 function pointer(event) {
   const rect = input.getBoundingClientRect();
@@ -76,50 +212,91 @@ input.addEventListener("pointermove", event => {
 });
 
 for (const type of ["pointerup", "pointercancel", "lostpointercapture"]) {
-  input.addEventListener(type, event => {
+  input.addEventListener(type, async event => {
     if (event.pointerId !== state.drag?.pointerId) return;
     if (type === "pointerup") updatePin(event);
-    finishDrag(state, event.pointerId, type !== "pointerup");
+    await finishDrag(state, event.pointerId, type !== "pointerup", beforeCompute);
     render(state);
   });
 }
 
-for (const btn of document.querySelectorAll(".nav-item")) {
-  btn.addEventListener("click", () => {
-    state.view = btn.dataset.tab;
-    showView(state);
-  });
+for (const id of ["showH", "showInverse"]) {
+  byId(id).onclick = () => {
+    const inverse = id === "showInverse";
+    byId("matrixHOut").hidden = inverse;
+    byId("matrixHInvOut").hidden = !inverse;
+    byId("showH").setAttribute("aria-pressed", String(!inverse));
+    byId("showInverse").setAttribute("aria-pressed", String(inverse));
+  };
 }
 
-function reportError(error) {
-  state.error = error.message;
+async function extract() {
+  if (state.ocrProgress) {
+    cancelOCR(state);
+    refresh();
+    announce("Recognition cancelled.");
+    return;
+  }
+  const task = extractText(state, output, refresh, confirmDiscard);
+  const job = state.ocrProgress;
+  await task;
+  if (job && state.message && !job.controller.signal.aborted) announce(state.message);
+}
+byId("extractBtn").onclick = extract;
+byId("mobileExtract").onclick = () => {
+  byId("textTab").click();
+  if (!state.ocrDone && !state.ocrProgress) extract();
+};
+byId("editor").oninput = e => {
+  state.extractedText = e.target.value;
+  state.textEdited = true;
+  state.exported = false;
   state.copyFeedback = null;
-  showFeedback(state);
-}
-
-byId("downloadBtn").addEventListener("click", async () => {
+  state.ocrError = state.message = "";
+  refresh();
+};
+byId("exportTextBtn").onclick = () => {
+  try {
+    downloadText(state.extractedText);
+    state.exported = true;
+    refresh();
+    announce("TXT download started.");
+  } catch (error) {
+    reportError(error);
+  }
+};
+byId("downloadBtn").onclick = async () => {
   const isCurrent = currentResultGuard(state);
   if (!isCurrent()) return;
+  state.exporting = true;
+  refresh();
   try {
     await downloadPNG(output, isCurrent);
     if (isCurrent()) {
       state.exported = true;
-      render(state);
+      announce("PNG download started.");
     }
   } catch (error) {
     if (isCurrent()) reportError(error);
+  } finally {
+    if (isCurrent()) {
+      state.exporting = false;
+      refresh();
+    }
   }
-});
+};
 
-for (const id of ["copyMathBtn", "copyMathBtn2"]) {
+for (const id of ["copyMathBtn", "copyMathBtn2", "copyTextBtn"]) {
   byId(id).addEventListener("click", async () => {
     const isCurrent = currentResultGuard(state);
     if (!isCurrent()) return;
     const feedback = {};
+    state.message = "";
     state.copyFeedback = feedback;
     showFeedback(state);
     try {
-      await copyMath(state.result);
+      if (id === "copyTextBtn") await copyText(state.extractedText);
+      else await copyMath(state.result);
       if (!isCurrent() || state.copyFeedback !== feedback) return;
       feedback.copied = id;
       setTimeout(() => {
@@ -135,5 +312,5 @@ for (const id of ["copyMathBtn", "copyMathBtn2"]) {
   });
 }
 
-showView(state);
+layout();
 openDocument(loadSampleDocument);

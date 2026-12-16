@@ -7,7 +7,7 @@ export const input = byId("inputCanvas"), output = byId("outputCanvas");
 const ctx = input.getContext("2d");
 const basisCanvas = byId("basisPreviewCanvas");
 const basisCtx = basisCanvas.getContext("2d");
-const labels = ["TL", "TR", "BR", "BL"];
+export const compact = matchMedia("(max-width: 860px)");
 
 function drawArrow(ctx, x1, y1, x2, y2, color, label) {
   const angle = Math.atan2(y2 - y1, x2 - x1);
@@ -63,7 +63,7 @@ function drawBasisDiagram({ H, corners }) {
 
   const center = [0, 1].map(k => corners.reduce((s, p) => s + p[k], 0) / 4);
   const [i, j] = basisAt(H, center);
-  const scale = 55 / Math.max(Math.hypot(...i), Math.hypot(...j));
+  const scale = 47 / Math.max(Math.hypot(...i), Math.hypot(...j));
   drawArrow(basisCtx, cx, cy, cx + scale * i[0], cy + scale * i[1], "#ef4444", "i'");
   drawArrow(basisCtx, cx, cy, cx + scale * j[0], cy + scale * j[1], "#10b981", "j'");
 }
@@ -71,7 +71,7 @@ function drawBasisDiagram({ H, corners }) {
 function drawGrid(result, display) {
   const project = (u, v) => display(transformPoint(result.inverse, u, v));
   const w = result.target.width - 1, h = result.target.height - 1;
-  ctx.strokeStyle = "rgba(99,102,241,0.45)";
+  ctx.strokeStyle = "rgba(101,69,223,0.25)";
   ctx.lineWidth = 1;
   ctx.beginPath();
   for (let k = 1; k < 8; k++) {
@@ -82,121 +82,254 @@ function drawGrid(result, display) {
     ctx.lineTo(...project(w, v));
   }
   ctx.stroke();
-  const origin = project(0, 0);
-  drawArrow(ctx, ...origin, ...project(w / 4, 0), "#ef4444", "u");
-  drawArrow(ctx, ...origin, ...project(0, h / 4), "#10b981", "v");
 }
 
-export function drawInput({ image, corners, grid, result }) {
+
+function sizeCanvas(canvas, { width, height }) {
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  canvas.style.setProperty("--aspect", width / height);
+}
+
+export function drawInput({ image, corners, grid, result, drag, processing }) {
   if (!image) return;
   const { preview, source } = image;
-  if (input.width !== preview.width || input.height !== preview.height) {
-    input.width = preview.width;
-    input.height = preview.height;
-  }
+  sizeCanvas(input, preview);
   ctx.drawImage(preview, 0, 0);
   const display = p => toDisplay(p, source, preview);
   if (grid && result) drawGrid(result, display);
   const pins = corners.map(display);
-  ctx.strokeStyle = "#4f46e5";
-  ctx.lineWidth = 2.5;
+  // Keep pins legible at the CSS display size without resampling the source.
+  const unit = input.width / (input.clientWidth || input.width);
+  ctx.lineWidth = 2.25 * unit;
+  ctx.strokeStyle = !result && !drag && !processing ? "#dc2626" : "#6545df";
   ctx.beginPath();
   pins.forEach(([x,y], i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
   ctx.closePath();
   ctx.stroke();
+  if (grid && result) {
+    const { width, height } = result.target;
+    const project = (u, v) => display(transformPoint(result.inverse, u, v));
+    drawArrow(ctx, ...pins[0], ...project((width-1)/4, 0), "#be2634", "u");
+    drawArrow(ctx, ...pins[0], ...project(0, (height-1)/4), "#087849", "v");
+  }
+  ctx.fillStyle = ctx.strokeStyle;
+  ctx.strokeStyle = "white";
   pins.forEach(([x,y], i) => {
-    ctx.fillStyle = "#4f46e5";
     ctx.beginPath();
-    ctx.arc(x, y, 10, 0, Math.PI * 2);
+    ctx.arc(x, y, (i === drag?.index ? 11 : 8) * unit, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "white";
     ctx.stroke();
-    ctx.fillStyle = "#1e1b4b";
-    ctx.font = "bold 11px sans-serif";
-    ctx.fillText(labels[i], x + 13, y - 8);
   });
   byId("srcCoordsText").textContent = corners.map(p => "(" + p.map(Math.round).join(",") + ")").join(" ");
 }
 
+const steps = document.querySelectorAll(".step");
+export const tabs = [...document.querySelectorAll("[role=tab]")];
+
+function workflow(state) {
+  const { image, processing, result, drag, exported, ocrDone } = state;
+  if (!image || processing === "loading") return 0;
+  if (processing === "rectifying") return 2;
+  if (!result || drag?.previous) return 1;
+  if (state.ocrProgress) return 3;
+  return exported || ocrDone ? 4 : 3;
+}
+
 export function showView(state) {
+  const { view, panel, processing, image, result } = state;
+  const studio = view === "studio";
   for (const btn of document.querySelectorAll(".nav-item")) {
-    const selected = state.view === btn.dataset.tab;
+    const selected = view === btn.dataset.tab;
     btn.classList.toggle("active", selected);
-    btn.setAttribute("aria-pressed", String(selected));
+    if (selected) btn.setAttribute("aria-current", "page");
+    else btn.removeAttribute("aria-current");
     byId("tab-" + btn.dataset.tab).hidden = !selected;
   }
+  byId("studioActions").hidden = !studio;
+  byId("backStudio").hidden = studio;
+  document.body.dataset.panel = panel;
+  const adjusting = panel === "adjust";
+  const step = workflow(state);
+  const mobile = compact.matches;
+  const heading = !studio ? "Math Explorer" : !mobile || !image ? "Document Studio" :
+    adjusting ? "Adjust corners" : "Document results";
+  byId("heading").textContent = heading;
+  document.title = heading + " · Perspectra";
+  const instruction = processing === "loading" ? "Loading image" :
+    processing === "rectifying" ? "Rectifying document" : !image ? "Add a photo to begin" : adjusting ? "Align all four pins" :
+    step === 4 ? "Review and export" : "Extract and review";
+  const mobileStep = adjusting && image && !processing ? 1 : step;
+  byId("subtitle").textContent = !studio ? "Explore the math behind your document." :
+    mobile ? "Step " + (mobileStep + 1) + " of 5 · " + instruction : "Capture. Rectify. Extract. Learn.";
+  steps.forEach((item, i) => {
+    const at = mobile ? mobileStep : step;
+    const done = (i < at && (i !== 3 || state.ocrDone)) || (at === 4 && i === 4 && state.exported);
+    item.classList.toggle("done", done);
+    item.classList.toggle("active", i === at && !done);
+    if (i === at && !done) item.setAttribute("aria-current", "step");
+    else item.removeAttribute("aria-current");
+    item.setAttribute("aria-label", item.lastElementChild.textContent + (done ? " completed" : ""));
+  });
+  tabs.forEach(tab => {
+    const id = tab.getAttribute("aria-controls");
+    const selected = panel === id;
+    tab.tabIndex = selected ? 0 : -1;
+    tab.setAttribute("aria-selected", String(selected));
+    if (mobile) {
+      byId(id).setAttribute("role", "tabpanel");
+      byId(id).setAttribute("aria-labelledby", tab.id);
+    } else {
+      byId(id).removeAttribute("role");
+      byId(id).removeAttribute("aria-labelledby");
+    }
+  });
+  byId("editBtn").hidden = !result;
 }
 
-function showError(message) {
-  byId("errorBox").textContent = message;
-  byId("errorBox").hidden = !message;
-}
-
-const copyButtons = ["copyMathBtn", "copyMathBtn2"].map(id => {
+const copyButtons = ["copyMathBtn", "copyMathBtn2", "copyTextBtn"].map(id => {
   const button = byId(id);
   return { button, label: button.textContent };
 });
 
 export function showFeedback(state) {
-  // Keep the banner in the layout until release so the canvas stays under the pin.
-  showError(state.drag?.banner ?? (state.copyFeedback?.error || state.error));
+  const error = state.drag?.banner ?? (state.copyFeedback?.error || state.error || state.ocrError);
+  if (byId("errorBox").textContent !== error) byId("errorBox").textContent = error;
+  byId("errorBox").hidden = !error;
   for (const { button, label } of copyButtons) {
-    button.textContent = state.copyFeedback?.copied === button.id ? "Copied!" : label;
+    button.querySelector("span").textContent = state.copyFeedback?.copied === button.id ? "Copied!" : label;
   }
+  const status = byId("notice");
+  const message = state.processing === "loading" ? "Loading image…" :
+    state.processing === "rectifying" ? "Rectifying document…" :
+    state.copyFeedback?.copied ? "Copied to clipboard." : state.message;
+  const next = message || (state.ocrProgress ? byId("ocrHelp").textContent :
+    state.drag ? "Adjusting corners." : state.result ? "Rectification and quality analysis complete." :
+    state.image ? "Adjust the corners before exporting." :
+    "Upload a document or load the sample.");
+  if (status.textContent !== next) status.textContent = next;
+  status.className = message ? "toast" : "sr";
 }
 
 const previewMatrix = M => M.map(row =>
-  "[ " + row.map(x => Number(x.toPrecision(6)).toString().padStart(12)).join(" ") + " ]"
+  row.map(x => Number(x.toPrecision(5)).toString().padStart(10)).join(" ")
 ).join("\n");
 
-function renderOutput(result) {
-  const { pixels, H, inverse, determinant, quality } = result;
-  output.width = pixels.width;
-  output.height = pixels.height;
+function renderQuality(quality) {
+  const score = quality?.score ?? null;
+  byId("qualityScore").textContent = score === null ? "—" : score + "%";
+  const ring = document.querySelector(".score-ring");
+  ring.style.setProperty("--score", (score ?? 0) + "%");
+  ring.classList.toggle("low", score !== null && score < 70);
+  byId("qualityTip").textContent = quality?.tip || "Rectify a document for a quality estimate.";
+  const metrics = quality?.contributions;
+  document.querySelectorAll(".metric").forEach((row, i) => {
+    const value = metrics ? Math.round(100 * metrics[i]) : null;
+    row.querySelector(":scope > div > span").style.width = (value ?? 0) + "%";
+    row.classList.toggle("low", value !== null && value < 70);
+    row.querySelector("b").textContent = value === null ? "—" : value + "%";
+  });
+}
+
+let paintedResult;
+function paintResult(result, image) {
+  if (paintedResult === result) return;
+  paintedResult = result;
+  renderQuality(result?.quality);
+  byId("qInvertible").textContent = result ? "Non-singular" : "—";
+  byId("qWarp").textContent = result ? "Successful" : "Pending";
+  byId("mathDetails").hidden = !result;
+  byId("mathIntro").textContent = result ?
+    "Each corner contributes two equations. We center and scale both point sets, solve by Gaussian elimination with scaled partial pivoting, then convert back to pixels. The inverse maps each output pixel to the photo." :
+    "Rectify a document in the Studio to see the calculation.";
+  if (!result) {
+    output.getContext("2d").clearRect(0, 0, output.width, output.height);
+    basisCtx.clearRect(0, 0, basisCanvas.width, basisCanvas.height);
+    for (const id of ["outSizeText","matrixHOut","matrixHInvOut","detBadge","augMatrixOut","forwardError"]) {
+      byId(id).textContent = "—";
+    }
+    return;
+  }
+  const { pixels, H, inverse, determinant, log } = result;
+  sizeCanvas(output, pixels);
   output.getContext("2d").putImageData(new ImageData(pixels.data, pixels.width, pixels.height), 0, 0);
-  byId("outSizeText").textContent = "Output: " + pixels.width + " × " + pixels.height + " px";
+  const before = byId("beforeCanvas");
+  sizeCanvas(before, image.preview);
+  before.getContext("2d").drawImage(image.preview, 0, 0);
+  byId("outSizeText").textContent = pixels.width + " × " + pixels.height + " px";
   byId("matrixHOut").textContent = previewMatrix(H);
   byId("matrixHInvOut").textContent = previewMatrix(inverse);
   byId("augMatrixOut").textContent = mathSummary(result);
-  byId("detBadge").textContent = "Determinant: " + Number(determinant.toPrecision(7));
-  byId("qualityScore").textContent = quality.score === null ? "—" : quality.score + "%";
-  byId("qualityTip").textContent = quality.tip;
+  byId("detBadge").textContent = "det(H) = " + Number(determinant.toPrecision(7));
+  byId("forwardError").textContent = log.forwardError.toExponential(2) + " px";
   drawBasisDiagram(result);
+}
+
+function renderEditor(state, valid) {
+  const { ocrProgress: job, ocrError, ocrDone, extractedText } = state;
+  const editing = ocrDone && !job;
+  const editor = byId("editor");
+  editor.hidden = !editing;
+  editor.disabled = !valid;
+  if (editor.value !== extractedText) editor.value = extractedText;
+  byId("ocrEmpty").hidden = editing;
+  byId("ocrTitle").textContent = job ? (job.fraction === null ? "Loading OCR…" : "Recognizing text…") :
+    ocrError ? "Couldn’t extract text" : "Turn images into text";
+  byId("ocrHelp").textContent = job ? (job.fraction === null ? "Preparing English recognition…" :
+    Math.round(job.fraction * 100) + "% recognized") :
+    ocrError || (valid ? "Extract text from your corrected page to edit, copy or export." :
+      "Rectify a page to enable text extraction.");
+  const progress = byId("progress");
+  progress.hidden = !job;
+  if (job?.fraction != null) progress.value = job.fraction;
+  else progress.removeAttribute("value");
+  byId("privacy").hidden = editing;
+  byId("wordCount").hidden = !editing;
+  byId("wordCount").textContent = (extractedText.match(/\S+/g)?.length ?? 0) + " words";
+  for (const id of ["copyTextBtn","exportTextBtn"]) {
+    byId(id).hidden = !editing;
+    byId(id).disabled = !valid || !editing || !extractedText.trim();
+  }
+  const button = byId("extractBtn");
+  button.disabled = !valid;
+  button.classList.toggle("primary", !editing && !job);
+  button.classList.toggle("soft", !!editing || !!job);
+  button.querySelector("span").textContent = job ? "Cancel" : editing ? "Re-extract" : ocrError ? "Retry OCR" : "Extract text";
+  byId("mobileExtract").querySelector("span").textContent = editing ? "Review text" : job ? "View progress" : "Extract text";
 }
 
 export function render(state) {
   const { result, processing, drag, image } = state;
   const valid = Boolean(result && !processing);
+  showView(state);
+  input.hidden = !image;
+  byId("inputEmpty").hidden = !!image;
+  byId("emptyTitle").textContent = processing ? "Loading image…" : "Add a document";
+  for (const id of ["resetBtn", "coordinatesBtn", "gridToggle", "clearBtn"]) {
+    byId(id).disabled = !image || !!processing || !!drag;
+  }
+  byId("rectifyBtn").disabled = !valid || !!drag || !!state.ocrProgress || state.exporting;
+  if (processing === "rectifying") byId("rectifyBtn").setAttribute("aria-busy", "true");
+  else byId("rectifyBtn").removeAttribute("aria-busy");
+  byId("rectifyBtn").querySelector("span").textContent =
+    processing === "rectifying" ? "Rectifying…" : "Rectify document";
+  for (const id of ["copyMathBtn","copyMathBtn2","expandBtn","compareBtn","mobileExtract","showH","showInverse"]) {
+    byId(id).disabled = !valid;
+  }
+  byId("downloadBtn").disabled = !valid || state.exporting;
+  const compare = valid && state.compare;
+  byId("compareBtn").setAttribute("aria-pressed", String(compare));
+  byId("compareBtn").querySelector("span").textContent = compare ? "Show result" : "Compare";
+  output.hidden = !valid || compare;
+  byId("beforeCanvas").hidden = !compare;
+  byId("outputEmpty").hidden = valid;
+  byId("outputEmpty").querySelector("span").textContent = processing === "rectifying" ? "Rectifying…" :
+    processing ? "Loading image…" : image ? "Adjust the four corners to see a result." : "Rectify a page to preview it here.";
+  paintResult(valid ? result : null, image);
+  if (valid) byId("outSizeText").textContent = compare ? "Original image" : output.width + " × " + output.height + " px";
+  renderEditor(state, valid);
   showFeedback(state);
   drawInput(state);
-  // A wrapped size label can change the height of the centered workspace row.
-  const holdingSize = Boolean(drag?.previous?.result);
-  byId("outSizeText").style.visibility = holdingSize ? "hidden" : "";
-  byId("rectifyBtn").disabled = !image || !!processing || !!drag;
-  for (const id of ["downloadBtn", "copyMathBtn", "copyMathBtn2"]) byId(id).disabled = !valid;
-  byId("qInvertible").textContent = valid ? "Non-Singular" : "—";
-  byId("qWarp").textContent = valid ? "Successful" : processing ? "Loading…" : "Pending";
-  document.querySelector(".status-dot").hidden = !valid;
-  document.querySelector(".score-ring").classList.toggle("unrated", !valid || result.quality.score === null);
-  const step = processing || !image ? 0 : !valid ? 1 : state.exported ? 4 : 3;
-  document.querySelectorAll(".step").forEach((element, i) => {
-    element.classList.toggle("done", i < step);
-    element.classList.toggle("active", i === step);
-    element.querySelector(".step-dot").textContent = i < step ? "✓" : String(i + 1);
-  });
-  if (valid) {
-    renderOutput(result);
-    const { source, pixels } = image;
-    if (pixels.width !== source.width || pixels.height !== source.height) {
-      byId("outSizeText").textContent += " · Working image: " + pixels.width + " × " + pixels.height;
-    }
-  } else {
-    output.getContext("2d").clearRect(0, 0, output.width, output.height);
-    basisCtx.clearRect(0, 0, basisCanvas.width, basisCanvas.height);
-    if (!holdingSize) byId("outSizeText").textContent = "—";
-    for (const id of ["matrixHOut","matrixHInvOut","detBadge","augMatrixOut","qualityScore"]) {
-      byId(id).textContent = "—";
-    }
-    byId("qualityTip").textContent = "";
-  }
 }

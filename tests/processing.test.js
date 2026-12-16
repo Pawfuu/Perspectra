@@ -1,13 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { documentDestination, fitSize, rectangle, validateQuad } from "../RectifyLA/js/geometry.js";
-import { rectifyImage, warp } from "../RectifyLA/js/image-processing.js";
-import { analyzeQuality } from "../RectifyLA/js/quality-analyzer.js";
-import { mathSummary, downloadPNG } from "../RectifyLA/js/export.js";
-import { transformPoint } from "../RectifyLA/js/math.js";
+import { documentDestination, fitSize, rectangle, validateQuad } from "../Perspecta/js/geometry.js";
+import { rectifyImage, warp } from "../Perspecta/js/image-processing.js";
+import { analyzeQuality } from "../Perspecta/js/quality-analyzer.js";
+import { mathSummary, downloadPNG } from "../Perspecta/js/export.js";
+import { transformPoint } from "../Perspecta/js/math.js";
+import { extractText } from "../Perspecta/js/ocr.js";
 import {
-  createState, currentResultGuard, finishDrag, movePin, replaceImage, startDrag
-} from "../RectifyLA/js/state.js";
+  cancelOCR, clearImage, correct, createState, currentResultGuard, finishDrag, movePin,
+  replaceImage, setCorners, startDrag
+} from "../Perspecta/js/state.js";
 
 const I = [[1,0,0],[0,1,0],[0,0,1]];
 function fixture(width = 100, height = 80) {
@@ -147,6 +149,9 @@ test("same-size blank and contrasted images receive different reports", () => {
   const blank = analyzeQuality(pixels);
   assert.equal(blank.score, null);
   assert.ok(busy.score > 0 && busy.edges > blank.edges);
+  assert.deepEqual(busy.contributions, [Math.min(1, busy.brightness / 150),
+    Math.min(1, busy.contrast / 45), Math.min(1, busy.edges / 25)]);
+  assert.equal(blank.contributions, undefined);
 });
 
 test("late successes and late failures cannot overwrite a newer image", async () => {
@@ -217,4 +222,84 @@ test("declined discards and failed loads preserve edits, accepted replacement cl
   assert.equal(s.extractedText, "");
   assert.equal(s.textEdited, false);
   assert.equal(s.imageRevision, 2);
+});
+
+test("a queued correction cannot replace a newer image or revive a cleared page", async () => {
+  const s = createState();
+  await replaceImage(s, () => fixture());
+  let release;
+  const gate = () => new Promise(resolve => { release = resolve; });
+  const pending = correct(s, gate);
+  assert.equal(s.processing, "rectifying");
+  await replaceImage(s, () => fixture(112));
+  const saved = s.result;
+  release();
+  await pending;
+  assert.equal(s.result, saved);
+  const next = correct(s, gate);
+  clearImage(s);
+  release();
+  await next;
+  assert.equal(s.result, null);
+  assert.equal(s.processing, null);
+  assert.equal(s.image, null);
+});
+
+test("aborted OCR progress, errors and completions belong only to the original crop", async () => {
+  const s = createState();
+  await replaceImage(s, () => fixture());
+  const jobs = [];
+  const run = (_, signal, progress) => new Promise((resolve, reject) => {
+    jobs.push({ signal, progress, resolve, reject });
+  });
+  const start = () => extractText(s, null, () => {}, () => true, run);
+  const first = start();
+  jobs[0].progress(0.4);
+  assert.equal(s.ocrProgress.fraction, 0.4);
+  cancelOCR(s);
+  assert.ok(jobs[0].signal.aborted);
+  const second = start();
+  jobs[0].progress(1);
+  jobs[0].reject(new Error("old failure"));
+  await first;
+  assert.equal(s.ocrError, "");
+  assert.equal(s.ocrProgress.fraction, null);
+  await setCorners(s, [[4,4],[99,0],[99,79],[0,79]]);
+  assert.ok(jobs[1].signal.aborted);
+  jobs[1].resolve("late recognition");
+  await second;
+  assert.equal(s.extractedText, "");
+  assert.equal(s.ocrDone, false);
+  const third = start();
+  await replaceImage(s, () => fixture(127));
+  jobs[2].resolve("wrong image");
+  await third;
+  assert.equal(s.extractedText, "");
+  assert.ok(jobs[2].signal.aborted);
+  assert.ok(currentResultGuard(s)());
+});
+
+test("empty OCR or failed retries leave image export and existing manual changes intact", async () => {
+  const s = createState();
+  await replaceImage(s, () => fixture());
+  const attempt = (allow, run) => extractText(s, null, () => {}, () => allow, run);
+  await attempt(true, async () => "  ");
+  assert.match(s.ocrError, /No text/);
+  assert.ok(currentResultGuard(s)());
+  await attempt(true, async () => "recognized");
+  assert.equal(s.ocrError, "");
+  assert.ok(s.ocrDone);
+  s.extractedText = "manual edits";
+  s.textEdited = true;
+  await attempt(false, async () => "overwrite");
+  assert.equal(s.extractedText, "manual edits");
+  await attempt(true, async () => { throw Error("worker failed"); });
+  assert.match(s.ocrError, /worker failed/);
+  assert.equal(s.extractedText, "manual edits");
+  assert.equal(s.textEdited, true);
+  const saved = s.result;
+  clearImage(s, () => false);
+  await setCorners(s, [[4,4],[99,0],[99,79],[0,79]], () => false);
+  assert.equal(s.result, saved);
+  assert.equal(s.extractedText, "manual edits");
 });
