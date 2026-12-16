@@ -121,6 +121,7 @@
       check(id("srcCoordsText").textContent === initial, "ignore second pointer before " + type);
       pointer("pointermove", 135,70);
       check(id("downloadBtn").disabled && id("copyMathBtn").disabled, "dirty crop disables exports");
+      check(id("qualityScore").textContent === "—" && id("qualityDetails").disabled, "no stale analysis during drag");
       pointer(type, 135,70);
       await until(() => !id("downloadBtn").disabled);
       pointer("pointermove", 100,100);
@@ -133,6 +134,8 @@
     check(!id("errorBox").hidden && id("qWarp").textContent !== "Successful" &&
       id("downloadBtn").disabled && id("copyMathBtn2").disabled &&
       id("matrixHOut").textContent === "—" && output.toDataURL() !== png, "overlap clears stale outputs");
+    check(id("qualityLabel").textContent === "Invalid selection" && id("qualityMeasurements").hidden &&
+      id("measurements").children.length === 0, "invalid selection has no previous readings");
     pointer("pointerdown", 375,35);
     const before = input.getBoundingClientRect();
     const repair = locationOf(130,100), home = locationOf(95,55);
@@ -165,6 +168,9 @@
     await until(() => !id("downloadBtn").disabled);
     check(input.width === 620 && output.width === 1663 && output.height === 1248 &&
       id("qualityScore").textContent === "—", "4032 × 3024 white file uses working crop resolution and is unrated");
+    check(id("qualityLabel").textContent === "Unrated" && id("selectionStats").textContent.includes("2309 × 1732") &&
+      id("measurements").textContent.includes("255 / 255") && !id("measurements").querySelector("h4 span"),
+      "blank page reports raw readings and source limits without ratings");
     log(id("outSizeText").textContent);
     const blob = await new Promise(r => output.toBlob(r));
     const bitmap = await createImageBitmap(blob);

@@ -1,3 +1,5 @@
+import { createDocx } from "./docx.js";
+
 const matrix = rows => rows.map(row => "[ " + row.join("  ") + " ]").join("\n");
 
 function formatStep(step) {
@@ -51,6 +53,11 @@ export async function downloadPNG(canvas, isCurrent) {
 export function downloadText(text) {
   if (!text.trim()) throw new Error("There is no text to export.");
   download(new Blob([text], { type: "text/plain;charset=utf-8" }), "Perspectra-Text.txt");
+}
+
+export function downloadDocx(runs) {
+  if (!runs.some(run => run.text.trim())) throw new Error("There is no text to export.");
+  download(createDocx(runs), "Perspectra-Text.docx");
 }
 
 function download(blob, name) {

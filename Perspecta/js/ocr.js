@@ -1,20 +1,13 @@
 import { currentResultGuard } from "./state.js";
+import { recognitionPage, normalizeLighting, enlargePrint } from "./ocr-image.js";
+import { readPage, preferRetry } from "./ocr-layout.js";
 
 const assets = new URL("../vendor/tesseract/", import.meta.url).href;
 
-// Enlarge small print for segmentation without changing the exported pixels.
-function recognitionImage(canvas) {
-  const factor = Math.min(3, Math.floor(1400 / Math.max(canvas.width, canvas.height)));
-  if (factor < 2) return canvas;
-  const page = document.createElement("canvas");
-  page.width = canvas.width * factor;
-  page.height = canvas.height * factor;
-  page.getContext("2d").drawImage(canvas, 0, 0, page.width, page.height);
-  return page;
-}
-
-async function recognize(canvas, signal, progress) {
+/** Run one isolated English worker per extraction, including at most one retry. */
+async function recognize(canvas, signal, progress, { image, result, ocrMode = "notes" }) {
   let worker, timer, fail;
+  let retrying = false;
   const interrupted = new Promise((_, reject) => { fail = reject; });
   const stop = () => fail(new Error("Text recognition cancelled."));
   signal.addEventListener("abort", stop, { once: true });
@@ -24,23 +17,51 @@ async function recognize(canvas, signal, progress) {
     const { default: engine } = await Promise.race([
       import("../vendor/tesseract/tesseract.esm.min.js"), interrupted
     ]);
+    const modes = { notes: engine.PSM.AUTO, column: engine.PSM.SINGLE_BLOCK,
+      receipt: engine.PSM.SINGLE_COLUMN, sparse: engine.PSM.SPARSE_TEXT };
     const ready = engine.createWorker("eng", 1, {
       workerPath: assets + "worker.min.js", workerBlobURL: false,
       corePath: assets, langPath: assets, cacheMethod: "none",
-      errorHandler: () => fail(new Error("OCR could not read this page. Check the crop and try again.")),
+      errorHandler: () => fail(new Error(worker ? "OCR could not read this page. Check the crop and retry." :
+        "Could not load local OCR resources. Check the worker and English model files.")),
       logger: event => {
-        if (event.status === "recognizing text") progress(event.progress);
+        if (event.status === "recognizing text") progress((retrying ? .65 : 0) + event.progress * (retrying ? .35 : .65));
       }
     }).then(instance => {
       // Initialization may finish after the document has been replaced.
       if (closed) return instance.terminate();
       worker = instance;
     });
-    await Promise.race([ready, interrupted]);
+    try {
+      await Promise.race([ready, interrupted]);
+    } catch (error) {
+      if (error instanceof Error) throw error;
+      throw new Error("Could not load the local OCR worker. Check the worker files and retry.");
+    }
     signal.throwIfAborted();
     progress(0);
-    const { data } = await Promise.race([worker.recognize(recognitionImage(canvas)), interrupted]);
-    return data.text.trim();
+    const page = normalizeLighting(await Promise.race([recognitionPage(canvas, image, result, signal), interrupted]));
+    async function read(input, mode) {
+      await Promise.race([worker.setParameters({ tessedit_pageseg_mode: modes[mode] }), interrupted]);
+      signal.throwIfAborted();
+      // The bundled core estimates residual skew and skips rotation for near-level pages.
+      const { data } = await Promise.race([
+        worker.recognize(input, { rotateAuto: true }, { text: true, blocks: true }), interrupted
+      ]);
+      return readPage(data, mode);
+    }
+    const first = await read(page, ocrMode);
+    let best = first;
+    if (!first.text || first.size < 17 || first.confidence < 85) {
+      const larger = !first.text || first.size < 17 ? enlargePrint(page) : page;
+      const mode = ocrMode === "notes" && (!first.text || first.confidence < 85) ? "sparse" : ocrMode;
+      if (larger !== page || mode !== ocrMode) {
+        retrying = true;
+        best = preferRetry(first, await read(larger, mode));
+      }
+    }
+    progress(1);
+    return best;
   } finally {
     closed = true;
     clearTimeout(timer);
@@ -49,6 +70,7 @@ async function recognize(canvas, signal, progress) {
   }
 }
 
+/** Commit text and its diagnostics atomically, only to the crop that requested them. */
 export async function extractText(state, canvas, update, confirmDiscard, run = recognize) {
   const current = currentResultGuard(state);
   if (!current() || state.drag || state.ocrProgress || (state.textEdited && !confirmDiscard())) return;
@@ -59,13 +81,16 @@ export async function extractText(state, canvas, update, confirmDiscard, run = r
   state.copyFeedback = null;
   update();
   try {
-    const text = await run(canvas, job.controller.signal, fraction => {
+    const result = await run(canvas, job.controller.signal, fraction => {
       if (!active()) return;
       job.fraction = fraction;
       update();
-    });
+    }, state);
     if (!active()) return;
+    const { text, ...review } = typeof result === "string" ? { text: result } : result;
     if (!text.trim()) throw new Error("No text found. Check the crop, focus and lighting.");
+    state.ocrReview = review;
+    state.textRuns = null;
     state.extractedText = text;
     state.textEdited = state.exported = false;
     state.ocrDone = true;

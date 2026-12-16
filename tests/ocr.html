@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Perspectra OCR comparison</title>
+<h1>OCR comparison and editor checks</h1>
+<details><summary>View rectified inputs and reference transcriptions</summary><div id="inputs"></div></details>
+<pre id="results" role="status"></pre>
+<iframe title="Studio" src="../Perspecta/" width="1280" height="960"></iframe>
+<script type="module">
+import engine from "../Perspecta/vendor/tesseract/tesseract.esm.min.js";
+import { extractText } from "../Perspecta/js/ocr.js";
+import { recognitionPage } from "../Perspecta/js/ocr-image.js";
+import { loadFile, rectifyImage } from "../Perspecta/js/image-processing.js";
+import { cases, fixture, flat, distance } from "./ocr-fixtures.js";
+
+const log = text => document.querySelector("#results").textContent += text + "\n";
+function check(ok, message) {
+  if (!ok) throw Error(message);
+  log("PASS " + message);
+}
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+async function until(test) {
+  const start = performance.now();
+  while (!test()) {
+    if (performance.now() - start > 130000) throw Error("Timeout " + test);
+    await wait(40);
+  }
+}
+
+// Reproduce commit 4903272's sizing and worker defaults on the same pixels.
+async function baseline(canvas) {
+  const assets = new URL("../Perspecta/vendor/tesseract/", location.href).href;
+  const worker = await engine.createWorker("eng", 1, {
+    workerPath: assets + "worker.min.js", workerBlobURL: false,
+    corePath: assets, langPath: assets, cacheMethod: "none"
+  });
+  try {
+    const scale = Math.min(3, Math.floor(1400 / Math.max(canvas.width, canvas.height)));
+    let input = canvas;
+    if (scale >= 2) {
+      input = document.createElement("canvas");
+      input.width = canvas.width * scale;
+      input.height = canvas.height * scale;
+      input.getContext("2d").drawImage(canvas, 0, 0, input.width, input.height);
+    }
+    const { data } = await worker.recognize(input);
+    return data.text.trim();
+  } finally {
+    await worker.terminate();
+  }
+}
+
+async function compare() {
+  const score = (a,b) => distance(a,b) + "/" + [...a].length + " (" +
+    (100 * distance(a,b) / [...a].length).toFixed(2) + "%)";
+  for (const [name, ref, ocrMode] of cases) {
+    const c = fixture(name), original = c.toDataURL();
+    const reference = document.createElement("pre");
+    reference.textContent = name + "\n" + ref;
+    document.querySelector("#inputs").append(c, reference);
+    const before = await baseline(c);
+    const state = { result: {}, ocrMode };
+    await extractText(state, c, () => {}, () => true);
+    check(state.ocrDone && original === c.toDataURL(), name + " recognized without modifying pixels " + (state.ocrError || ""));
+    const after = state.extractedText;
+    log("CER " + score(flat(ref),flat(before)) + " → " + score(flat(ref),flat(after)) +
+      "   exact " + score(ref,before) + " → " + score(ref,after));
+    log(JSON.stringify(before) + "\n" + JSON.stringify(after));
+  }
+}
+
+async function testCrop() {
+  const photo = document.createElement("canvas");
+  photo.width = 4000;
+  photo.height = 3000;
+  const ctx = photo.getContext("2d");
+  ctx.drawImage(fixture("notes"), 1750, 1400);
+  const image = await loadFile(await new Promise(resolve => photo.toBlob(resolve)));
+  const result = rectifyImage(image, [[1750,1400],[2669,1400],[2669,1909],[1750,1909]]);
+  const page = await recognitionPage(result.pixels, image, result, new AbortController().signal);
+  check(result.pixels.width < 600 && page.width === 920 && page.height === 510 &&
+    page.toDataURL() === fixture("notes").toDataURL(), "original file supplies real pixels for small crop");
+}
+
+async function studio() {
+  const frame = document.querySelector("iframe"), w = frame.contentWindow, doc = w.document;
+  const id = key => doc.getElementById(key);
+  const click = key => id(key).click();
+  const ready = () => id("downloadBtn") && !id("downloadBtn").disabled;
+  await until(ready);
+  const editor = id("editor");
+  const run = async () => {
+    click("extractBtn");
+    await until(() => id("progress").hidden);
+  };
+  click("compareBtn");
+  await run();
+  const first = editor.value;
+  check(/Linear Algebra/i.test(first) && /confidence/.test(id("ocrReview").textContent), "clean OCR while comparing");
+  for (const width of [320, 390, 861, 1280, 1440]) {
+    frame.width = width;
+    await until(() => w.innerWidth === width);
+    await wait(100);
+    if (width <= 860) click("textTab");
+    const controls = [...id("text").querySelectorAll("select, button, #editor")];
+    check(controls.every(node => {
+      const r = node.getBoundingClientRect();
+      return r.width > 0 && r.left >= 0 && r.right <= width && r.height >= 44;
+    }), width + "px editor controls fit");
+  }
+  await run();
+  check(first === editor.value, "repeat extraction");
+  const value = "New & <corrected>\n\nΔ\tπ = 3.14";
+  editor.focus();
+  doc.execCommand("selectAll");
+  doc.execCommand("insertText", false, value);
+  check(editor.value === value, "native edit preserves blank lines, tab and symbols " + JSON.stringify(editor.value));
+  doc.execCommand("selectAll");
+  for (const button of doc.querySelectorAll("[data-format]")) button.click();
+  check(editor.value === value && editor.querySelector("b,strong"), "formatting preserves plain text");
+  let saved;
+  w.HTMLAnchorElement.prototype.click = function() { saved = this; };
+  click("exportDocxBtn");
+  const bytes = await (await fetch(saved.href)).arrayBuffer();
+  const content = new TextDecoder().decode(bytes);
+  check(saved.download.endsWith(".docx") && content.includes("word/document.xml") &&
+    content.includes("New &amp; &lt;corrected&gt;") && content.includes("π = 3.14") &&
+    ["<w:b/>", "<w:i/>", "<w:u ", "<w:tab/>"].every(token => content.includes(token)) &&
+    !content.includes("word/media/"), "DOCX contains editable formatted text");
+  click("exportTextBtn");
+  check(await (await fetch(saved.href)).text() === value, "TXT matches rich editor");
+  w.confirm = () => false;
+  await run();
+  check(editor.value === value && editor.querySelector("b,strong"), "declined replacement keeps formatting");
+  w.confirm = () => true;
+  const Worker = w.Worker;
+  w.Worker = class extends Worker {
+    constructor() { super("/tests/missing-ocr-worker.js"); }
+  };
+  await run();
+  w.Worker = Worker;
+  check(!id("errorBox").hidden && !id("downloadBtn").disabled && editor.value === value &&
+    editor.querySelector("b,strong"), "unavailable worker preserves edits, formatting and PNG");
+  await run();
+  check(editor.value === first && !editor.querySelector("b,strong"), "confirmed re-extraction recovers after failure");
+
+  const files = new w.DataTransfer();
+  const blob = await new Promise(resolve => fixture("receipt").toBlob(resolve));
+  files.items.add(new w.File([blob], "new.png", {type:"image/png"}));
+  click("extractBtn");
+  await until(() => id("progress").hasAttribute("value"));
+  id("imageUpload").files = files.files;
+  id("imageUpload").dispatchEvent(new w.Event("change"));
+  await until(ready);
+  await wait(500);
+  check(!editor.value && id("ocrReview").hidden && id("progress").hidden && id("exportDocxBtn").disabled,
+    "upload during active recognition clears the old document and job");
+}
+try {
+  await compare();
+  await testCrop();
+  await studio();
+  log("DONE");
+} catch (error) { log("FAIL " + error.message + " " + error.stack); }
+</script>
+</html>

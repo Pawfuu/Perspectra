@@ -1,6 +1,7 @@
 import { distance, fromDisplay, toDisplay } from "./geometry.js";
 import { loadFile, loadSampleDocument } from "./image-processing.js";
-import { copyMath, copyText, downloadPNG, downloadText } from "./export.js";
+import { copyMath, copyText, downloadPNG, downloadText, downloadDocx } from "./export.js";
+import { bindEditor, plainText } from "./editor.js";
 import { extractText } from "./ocr.js";
 import { byId, compact, drawInput, input, output, render, showFeedback, tabs } from "./ui.js";
 import {
@@ -137,6 +138,11 @@ byId("compareBtn").onclick = () => {
   refresh();
 };
 for (const btn of document.querySelectorAll("[data-close]")) btn.onclick = () => btn.closest("dialog").close();
+byId("qualityDetails").onclick = () => {
+  const dialog = byId("qualityDialog");
+  dialog.showModal();
+  dialog.scrollTop = 0;
+};
 byId("expandBtn").onclick = () => {
   const zoom = byId("largeCanvas");
   zoom.width = output.width;
@@ -237,7 +243,9 @@ async function extract() {
     announce("Recognition cancelled.");
     return;
   }
-  const task = extractText(state, output, refresh, confirmDiscard);
+  state.ocrMode = byId("ocrMode").value;
+  const task = extractText(state, output, refresh, () =>
+    window.confirm("Replace your edits and formatting if extraction succeeds?"));
   const job = state.ocrProgress;
   await task;
   if (job && state.message && !job.controller.signal.aborted) announce(state.message);
@@ -247,24 +255,28 @@ byId("mobileExtract").onclick = () => {
   byId("textTab").click();
   if (!state.ocrDone && !state.ocrProgress) extract();
 };
-byId("editor").oninput = e => {
-  state.extractedText = e.target.value;
+bindEditor(byId("editor"), document.querySelectorAll("[data-format]"), runs => {
+  state.textRuns = runs;
+  state.extractedText = plainText(runs);
   state.textEdited = true;
   state.exported = false;
   state.copyFeedback = null;
   state.ocrError = state.message = "";
   refresh();
-};
-byId("exportTextBtn").onclick = () => {
+});
+function exportDocument(docx) {
   try {
-    downloadText(state.extractedText);
+    if (docx) downloadDocx(state.textRuns ?? [{ text: state.extractedText }]);
+    else downloadText(state.extractedText);
     state.exported = true;
     refresh();
-    announce("TXT download started.");
+    announce((docx ? "DOCX" : "TXT") + " download started.");
   } catch (error) {
     reportError(error);
   }
-};
+}
+byId("exportTextBtn").onclick = () => exportDocument(false);
+byId("exportDocxBtn").onclick = () => exportDocument(true);
 byId("downloadBtn").onclick = async () => {
   const isCurrent = currentResultGuard(state);
   if (!isCurrent()) return;

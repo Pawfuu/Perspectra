@@ -55,6 +55,16 @@
       await until(() => w.innerWidth === width);
       await wait(80);
       fits("adjust");
+      if (mobile) id("qualityTab").click();
+      id("qualityDetails").click();
+      const dialog = id("qualityDialog");
+      check(dialog.open && dialog.scrollWidth <= dialog.clientWidth + 1, "quality dialog fits");
+      check(id("measurements").children.length === 6 && id("qualityScore").textContent !== "—" &&
+        id("detailScore").textContent === id("qualityScore").textContent, "six measurements and shared estimate");
+      check(!/NaN|undefined/.test(dialog.textContent), "finite readings");
+      fits("quality analysis");
+      dialog.querySelector("[data-close]").click();
+      if (mobile) id("editBtn").click();
       const [a,b,c] = ["adjust","preview","text"].map(n => box(id(n)));
       check(a.width > 0, "adjust missing");
       if (mobile) {

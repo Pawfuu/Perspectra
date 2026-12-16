@@ -135,7 +135,15 @@
         </section>
 
         <section class="card panel" id="text">
-          <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg>OCR editor</h2><span class="badge">English</span></div>
+          <div class="card-head">
+            <h2><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg>OCR editor</h2>
+            <select id="ocrMode" aria-label="Page layout for next extraction" title="Page layout for next extraction">
+              <option value="notes">Printed notes</option>
+              <option value="column">Single column</option>
+              <option value="receipt">Receipt / table</option>
+              <option value="sparse">Sparse text</option>
+            </select>
+          </div>
           <div class="stage ocr-stage">
             <div class="empty" id="ocrEmpty">
               <svg class="paper" viewBox="0 0 152 108" fill="none" aria-hidden="true">
@@ -154,30 +162,40 @@
               <p id="ocrHelp">Extract text from your corrected page to edit, copy or export.</p>
               <progress id="progress" aria-label="Recognition progress" hidden></progress>
             </div>
-            <textarea id="editor" aria-label="Extracted text" placeholder="Edit extracted text" hidden></textarea>
+            <div id="editor" role="textbox" aria-multiline="true" aria-label="Extracted text" aria-describedby="ocrReview" contenteditable="true" hidden></div>
           </div>
+          <p id="ocrReview" role="status" hidden></p>
           <div class="tools">
             <span id="privacy"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Processed on this device</span>
+            <div id="formatTools" role="group" aria-label="Text formatting" hidden>
+              <button data-format="bold" aria-label="Bold" title="Bold" aria-pressed="false"><b>B</b></button>
+              <button data-format="italic" aria-label="Italic" title="Italic" aria-pressed="false"><i>I</i></button>
+              <button data-format="underline" aria-label="Underline" title="Underline" aria-pressed="false"><u>U</u></button>
+            </div>
             <span id="wordCount" hidden></span>
             <button id="copyTextBtn" hidden disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy text</span></button>
           </div>
           <div class="actions">
             <button id="extractBtn" class="btn primary" disabled><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg><span>Extract text</span></button>
-            <button id="exportTextBtn" class="btn primary" hidden disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Export TXT</button>
+            <button id="exportTextBtn" class="btn outline" aria-label="Export TXT" hidden disabled>TXT</button>
+            <button id="exportDocxBtn" class="btn primary" aria-label="Export DOCX" hidden disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>DOCX</button>
           </div>
         </section>
       </div>
       <div class="reports">
         <section class="card" id="quality">
-          <div class="card-head"><h2><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Document quality report</h2></div>
+          <div class="card-head">
+            <h2><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Document quality</h2>
+            <button id="qualityDetails" class="link" aria-haspopup="dialog" disabled>View details<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          </div>
           <div class="quality-content">
             <div class="metrics">
-              <div class="metric"><span>Brightness</span><div><span></span></div><b>—</b></div>
-              <div class="metric"><span>Contrast</span><div><span></span></div><b>—</b></div>
-              <div class="metric"><span>Edge detail</span><div><span></span></div><b>—</b></div>
+              <div class="metric" data-measure="sharpness"><span>Sharpness</span><div><span></span></div><b>—</b></div>
+              <div class="metric" data-measure="contrast"><span>Contrast</span><div><span></span></div><b>—</b></div>
+              <div class="metric" data-measure="resolution"><span>Resolution</span><div><span></span></div><b>—</b></div>
             </div>
             <div class="rating">
-              <div class="score-ring"><strong id="qualityScore">—</strong></div>Quality estimate
+              <div class="score-ring"><strong id="qualityScore">—</strong></div><span id="qualityLabel">Quality estimate</span>
             </div>
           </div>
           <p class="tip"><svg class="icon" aria-hidden="true"><use href="#i-light"/></svg><span id="qualityTip"></span></p>
@@ -225,6 +243,26 @@
       </section>
     </div>
   </main>
+  <dialog id="qualityDialog" aria-labelledby="qualityTitle">
+    <div class="card-head">
+      <h2 id="qualityTitle"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Quality analysis</h2>
+      <button type="button" class="square" data-close aria-label="Close quality analysis"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div class="quality-overview">
+      <strong id="detailScore"></strong>
+      <div><h3>Estimated readability</h3><p id="detailTip"></p></div>
+    </div>
+    <p class="quality-note">This estimate reflects image conditions. It cannot predict OCR accuracy.</p>
+    <section class="selection-check">
+      <h3 id="selectionStatus"></h3>
+      <p id="selectionStats"></p>
+    </section>
+    <div id="qualityMeasurements">
+      <h3>Technical measurements</h3>
+      <p class="quality-note" id="ratingGuide"></p>
+      <div id="measurements"></div>
+    </div>
+  </dialog>
   <dialog id="pins" aria-labelledby="pinsTitle">
     <form id="pinForm">
       <div class="card-head"><h2 id="pinsTitle"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>Corner coordinates</h2>

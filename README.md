@@ -12,7 +12,10 @@ Open the repository root in a static web host such as VS Code Live Server. Visit
 2. Drag the four corners around the page in clockwise order starting at top left. **Coordinates** accepts source pixel positions and the Up and Down arrows move one pixel. **Reset** restores the initial selection. Changing the crop clears old results and asks before discarding edited text.
 3. Correction runs after load and pin release. Choose **Rectify document** to repeat it and enter the phone results view. A folded, collapsed or otherwise invalid crop disables export until repaired. Use **Compare** to switch between the clean original and correction. **Download PNG** always saves the corrected page.
 4. Toggle the inverse grid and open the inspector to compare H with its inverse. **Math Explorer** shows the full-precision computation and actual elimination steps. Its large log scrolls independently.
-5. Choose **Extract text**. Review the English OCR result, edit the text, then choose **Copy text** or **Export TXT**. Confirm matrices, formulas, small print and unusual symbols against the image. Text recognition can misread these or lose their layout. Documents and edits are in memory only. Export before leaving or refreshing.
+5. In **OCR editor**, choose **Printed notes**, **Single column**, **Receipt / table** or **Sparse text**, then **Extract text**. For receipts, choose the receipt layout before extracting. On phones the Text tab opens the layout selector. Changing the selector applies to the next extraction.
+6. Check uncertain words against the enlarged page. Verify prices, small print, matrices and formulas even at high confidence. Correct the text and select words to apply bold, italic or underline. **Copy text** and **TXT** use plain text. **DOCX** keeps editable text and formatting. **Re-extract** asks before replacing edits. Export before leaving or refreshing because work is held in memory.
+
+For a scan check, open **Document quality → View details** after rectification. On phones, choose the **Quality** tab. Inspect sharpness, contrast, effective resolution, noise, lighting and brightness alongside the crop assessment. Higher ratings indicate better conditions. An unrated page can still be exported if its geometry is valid.
 
 The Studio uses three columns from 1280 CSS pixels, two image cards above the editor from 861 to 1279, and one task at a time through 860. The phone results tabs support Left, Right, Home and End. Only the pin canvas restricts single-finger panning. Pinch zoom remains available. Use a recent browser with native modules, Canvas, Pointer Events, container units, dialogs, Web Workers and WebAssembly.
 
@@ -32,6 +35,10 @@ Run `node --test` from the repository root using a recent Node.js release. The t
 
 Run [tests/responsive.html](tests/responsive.html) on the same host to test desktop, tablet and mobile frame widths, keyboard editing, result tabs, navigation, report bars, the blank page, real OCR and UTF-8 text export. Keep the page visible until DONE. See the [Phase 3 verification record](docs/AUDIT.md#phase-3-studio-and-math-explorer) for results and limitations.
 
+Run [tests/ocr.html](tests/ocr.html) for the paired recognition benchmark, crop, editor, worker failure and document export checks. See [OCR audit and results](docs/OCR.md) for the reference text conventions, measured character errors and remaining limitations.
+
+Run [tests/quality.html](tests/quality.html) for controlled image changes and optional local photo calibration. The [quality audit](docs/QUALITY.md) includes formulas, thresholds, image sources and measured outcomes.
+
 ## Module boundaries
 
 The HTML loads [one entry point](Perspecta/js/app.js). Each module owns one part of the workflow.
@@ -43,23 +50,23 @@ The HTML loads [one entry point](Perspecta/js/app.js). Each module owns one part
 | `geometry.js` | Orders unordered points, validates labeled pins, converts display coordinates and chooses bounded rectangle sizes. |
 | `math.js` | Pure matrix operations, normalized homography, elimination trace, inversion, projection checks and local basis. |
 | `image-processing.js` | Decodes, prepares and caches image pixels. Generates the sample and implements inverse mapping and bilinear sampling. |
-| `quality-analyzer.js` | Measures image content, estimates quality and suggests a check. |
+| `quality-analyzer.js`, `quality-view.js` | Measure the rectified image and its source support, apply the quality policy and render the Studio summary and detailed report. |
 | `ui.js` | Draws canvases and renders navigation, progress, errors, matrices and availability from state. |
 | `ocr.js` | Loads local Tesseract assets, runs an English recognition job, reports progress and handles cancellation, errors and worker cleanup. |
-| `export.js` | Formats the full calculation, writes to the clipboard and prepares PNG and UTF-8 TXT downloads. |
+| `ocr-image.js`, `ocr-layout.js` | Prepare an isolated recognition page and recover lines, paragraphs, tab-separated rows and uncertainty information. |
+| `editor.js`, `docx.js` | Preserve plain text and styled runs, and package editable WordprocessingML locally. |
+| `export.js` | Formats the full calculation, writes to the clipboard and prepares PNG, UTF-8 TXT and DOCX downloads. |
 
 The controller creates one state object. `image.original` retains the input File or sample canvas. `image.source` holds decoded dimensions. `image.preview` and `image.pixels` carry their own sizes. The initial selection is supplied with the image. Only `state.corners` is edited. A successful `result` groups its input pins, destination, H, inverse, determinant, log, pixels and quality report. Clearing that reference invalidates the whole set.
 
 Each load gets a request ID. Only the newest successful load can advance `imageRevision`. A failed load retains the previous document. The first change in a drag advances `rectificationRevision` and clears outputs immediately. Cancellation restores the snapshot while the revision remains advanced, so earlier pending exports stay invalid. Pointer release computes once. A stale PNG completion cannot initiate a download for a newer crop. Clipboard feedback belongs to a single attempt and result. Retries, document replacements and crop changes clear obsolete feedback.
 
-Each recognition job checks the result, load request, crop revision and job identity before publishing progress or text. Cancellation invalidates the job immediately. A worker still initializing terminates when it becomes available. Jobs time out after two minutes. Re-extraction preserves edits until a successful replacement. A failed OCR job leaves the corrected image available. Small images can be enlarged up to three times for OCR without changing their output dimensions.
+Each recognition job checks the result, load request, crop revision and job identity before publishing progress or text. Cancellation invalidates the job immediately. A worker still initializing terminates when it becomes available. Jobs time out after two minutes. Re-extraction preserves edits until a successful replacement. A failed OCR job leaves the corrected image available. OCR can re-read a detailed crop from the original upload or retry small print at up to twice the size. Neither changes the corrected PNG.
 
 ## Processing limits
 
 The preview’s longest side is at most 620 px. Working and output buffers each have a 4096 px side limit and a 4,000,000 pixel limit. The output size follows the selected edges measured in the working buffer. For a 4032 × 3024 photo, a 2309 × 1732 working buffer yields a 1663 × 1248 default crop. The original source coordinates still define H. Perspective correction can enlarge parts of a page, and resizing cannot restore lost detail. Large uploads are decoded before reduction. Rectification and analysis run on the main thread, so very large files can still stress phone memory or pause rendering.
 
-Geometrically unusable selections are rejected before sampling. A valid image remains exportable but receives no quality percentage if either side is below 16 px, intensity standard deviation is below 3, or more than 30% of horizontal and vertical neighbor pairs differ by at least 16 intensity levels. This last safeguard catches the tested noise and stripe patterns. It can also flag densely printed pages.
-
-For other images the estimate uses mean, standard deviation and root-mean-square neighboring differences of weighted RGB intensity. Each is divided by an empirical reference (150, 45 and 25 respectively), capped at 1 and averaged as a percentage. The weakest measurement guides the suggestion. These thresholds are conservative heuristics and remain uncalibrated for real documents. They cannot predict OCR accuracy.
+The geometry engine rejects invalid selections before sampling. The analyzer separately withholds its estimate for severe stretching, insufficient source detail, weak structure or excessive noise. It uses the corrected image and working crop dimensions before any OCR preprocessing. The weighted estimate is a heuristic for printed pages. It cannot predict OCR accuracy, identify every artificial enlargement or distinguish all textured backgrounds from documents.
 
 See the [mathematical explanation and worked examples](docs/MATHEMATICS.md) and [audit and progress checklist](docs/AUDIT.md).

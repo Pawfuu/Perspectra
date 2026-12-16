@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { documentDestination, fitSize, rectangle, validateQuad } from "../Perspecta/js/geometry.js";
 import { rectifyImage, warp } from "../Perspecta/js/image-processing.js";
 import { analyzeQuality } from "../Perspecta/js/quality-analyzer.js";
+import { strokes } from "./quality-fixtures.js";
 import { mathSummary, downloadPNG } from "../Perspecta/js/export.js";
 import { transformPoint } from "../Perspecta/js/math.js";
 import { extractText } from "../Perspecta/js/ocr.js";
@@ -143,15 +144,17 @@ test("tiny images, periodic stripes and seeded binary noise do not receive quali
 });
 
 test("same-size blank and contrasted images receive different reports", () => {
-  const {pixels} = fixture();
+  // The old fixture is a modular color ramp with almost entirely one-way
+  // variation. Use actual two-axis stroke structure for the rated case.
+  assert.equal(analyzeQuality(fixture().pixels).score, null);
+  const pixels = strokes();
   const busy = analyzeQuality(pixels);
   pixels.data.fill(255);
   const blank = analyzeQuality(pixels);
   assert.equal(blank.score, null);
-  assert.ok(busy.score > 0 && busy.edges > blank.edges);
-  assert.deepEqual(busy.contributions, [Math.min(1, busy.brightness / 150),
-    Math.min(1, busy.contrast / 45), Math.min(1, busy.edges / 25)]);
-  assert.equal(blank.contributions, undefined);
+  assert.ok(busy.score > 0 && busy.sharpness > 0 && busy.contrast > blank.contrast);
+  assert.equal(blank.sharpness, null);
+  assert.equal(blank.ratings, undefined);
 });
 
 test("late successes and late failures cannot overwrite a newer image", async () => {

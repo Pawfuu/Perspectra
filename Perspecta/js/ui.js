@@ -1,6 +1,8 @@
+import { renderQuality } from "./quality-view.js";
 import { basisAt, transformPoint } from "./math.js";
 import { toDisplay } from "./geometry.js";
 import { mathSummary } from "./export.js";
+import { showDocument } from "./editor.js";
 
 export const byId = id => document.getElementById(id);
 export const input = byId("inputCanvas"), output = byId("outputCanvas");
@@ -217,27 +219,10 @@ const previewMatrix = M => M.map(row =>
   row.map(x => Number(x.toPrecision(5)).toString().padStart(10)).join(" ")
 ).join("\n");
 
-function renderQuality(quality) {
-  const score = quality?.score ?? null;
-  byId("qualityScore").textContent = score === null ? "—" : score + "%";
-  const ring = document.querySelector(".score-ring");
-  ring.style.setProperty("--score", (score ?? 0) + "%");
-  ring.classList.toggle("low", score !== null && score < 70);
-  byId("qualityTip").textContent = quality?.tip || "Rectify a document for a quality estimate.";
-  const metrics = quality?.contributions;
-  document.querySelectorAll(".metric").forEach((row, i) => {
-    const value = metrics ? Math.round(100 * metrics[i]) : null;
-    row.querySelector(":scope > div > span").style.width = (value ?? 0) + "%";
-    row.classList.toggle("low", value !== null && value < 70);
-    row.querySelector("b").textContent = value === null ? "—" : value + "%";
-  });
-}
-
 let paintedResult;
 function paintResult(result, image) {
   if (paintedResult === result) return;
   paintedResult = result;
-  renderQuality(result?.quality);
   byId("qInvertible").textContent = result ? "Non-singular" : "—";
   byId("qWarp").textContent = result ? "Successful" : "Pending";
   byId("mathDetails").hidden = !result;
@@ -272,15 +257,30 @@ function renderEditor(state, valid) {
   const editing = ocrDone && !job;
   const editor = byId("editor");
   editor.hidden = !editing;
-  editor.disabled = !valid;
-  if (editor.value !== extractedText) editor.value = extractedText;
+  showDocument(editor, state, valid && editing);
+  byId("ocrMode").disabled = !!job;
+  byId("formatTools").hidden = !editing;
+  for (const button of document.querySelectorAll("[data-format]")) button.disabled = !valid;
+  const review = state.ocrReview;
+  const note = byId("ocrReview");
+  note.hidden = !editing;
+  if (editing && review) {
+    const warning = review.uncertain > 0 || review.confidence < 85;
+    note.classList.toggle("warning", warning);
+    const details = review.uncertain ? "Check " + review.uncertain + " uncertain " +
+      (review.uncertain === 1 ? "word" : "words") + " (" + review.examples.join(", ") + "). " :
+      warning ? "Low recognition confidence. " : "";
+    const message = "OCR confidence " + review.confidence + "/100. " + details +
+      "Verify numbers, formulas and spacing.";
+    if (note.textContent !== message) note.textContent = message;
+  }
   byId("ocrEmpty").hidden = editing;
   byId("ocrTitle").textContent = job ? (job.fraction === null ? "Loading OCR…" : "Recognizing text…") :
     ocrError ? "Couldn’t extract text" : "Turn images into text";
   byId("ocrHelp").textContent = job ? (job.fraction === null ? "Preparing English recognition…" :
     Math.round(job.fraction * 100) + "% recognized") :
-    ocrError || (valid ? "Extract text from your corrected page to edit, copy or export." :
-      "Rectify a page to enable text extraction.");
+    ocrError || (valid ? "Choose a layout for English text. Use Receipt / table to keep prices with items." :
+      "Rectify a page to enable English text extraction.");
   const progress = byId("progress");
   progress.hidden = !job;
   if (job?.fraction != null) progress.value = job.fraction;
@@ -288,7 +288,7 @@ function renderEditor(state, valid) {
   byId("privacy").hidden = editing;
   byId("wordCount").hidden = !editing;
   byId("wordCount").textContent = (extractedText.match(/\S+/g)?.length ?? 0) + " words";
-  for (const id of ["copyTextBtn","exportTextBtn"]) {
+  for (const id of ["copyTextBtn","exportTextBtn","exportDocxBtn"]) {
     byId(id).hidden = !editing;
     byId(id).disabled = !valid || !editing || !extractedText.trim();
   }
@@ -327,6 +327,7 @@ export function render(state) {
   byId("outputEmpty").hidden = valid;
   byId("outputEmpty").querySelector("span").textContent = processing === "rectifying" ? "Rectifying…" :
     processing ? "Loading image…" : image ? "Adjust the four corners to see a result." : "Rectify a page to preview it here.";
+  renderQuality(valid ? result.quality : null, processing || drag?.previous ? "" : state.selectionError);
   paintResult(valid ? result : null, image);
   if (valid) byId("outSizeText").textContent = compare ? "Original image" : output.width + " × " + output.height + " px";
   renderEditor(state, valid);

@@ -5,7 +5,8 @@ export function createState() {
   return {
     image: null, corners: [], imageRevision: 0, rectificationRevision: 0,
     result: null, extractedText: "", textEdited: false, ocrProgress: null,
-    processing: null, error: "", copyFeedback: null, loadId: 0, drag: null,
+    ocrMode: "notes", ocrReview: null, textRuns: null,
+    processing: null, error: "", selectionError: "", copyFeedback: null, loadId: 0, drag: null,
     view: "studio", panel: "adjust", grid: true, compare: false, exported: false,
     ocrDone: false, ocrError: "", exporting: false, message: ""
   };
@@ -20,13 +21,14 @@ function invalidate(state) {
   state.rectificationRevision++;
   state.result = null; // Includes the solution, log, pixels and quality report.
   state.extractedText = "";
+  state.ocrReview = state.textRuns = null;
   state.textEdited = false;
   cancelOCR(state);
   state.ocrDone = state.compare = state.exporting = false;
   state.ocrError = state.message = "";
   state.exported = false;
   state.copyFeedback = null;
-  state.error = "";
+  state.error = state.selectionError = "";
 }
 
 export function clearImage(state, confirmDiscard) {
@@ -60,15 +62,17 @@ export async function correct(state, beforeCompute) {
     if (beforeCompute) await beforeCompute();
     if (state.loadId !== id) return;
     const result = rectifyImage(state.image, state.corners);
-    result.quality = analyzeQuality(result.pixels);
+    result.quality = analyzeQuality(result.pixels, {
+      source: state.image.source, working: state.image.pixels, corners: result.corners
+    });
     state.result = result;
-    state.error = "";
+    state.error = state.selectionError = "";
   } catch (error) {
     if (id !== state.loadId) return;
     state.result = null;
     state.panel = "adjust";
     state.exported = false;
-    state.error = error.message;
+    state.error = state.selectionError = error.message;
   } finally {
     if (state.loadId === id) state.processing = null;
   }
@@ -119,7 +123,8 @@ export function movePin(state, pointerId, point, confirmDiscard) {
       return;
     }
     const { corners, result, extractedText, textEdited, ocrDone, ocrError, exported, error } = state;
-    drag.previous = { corners, result, extractedText, textEdited, ocrDone, ocrError, exported, error };
+    drag.previous = { corners, result, extractedText, textEdited, ocrDone, ocrError, exported, error,
+      ocrReview: state.ocrReview, textRuns: state.textRuns, selectionError: state.selectionError };
     drag.banner = state.copyFeedback?.error || error || ocrError;
     invalidate(state);
   }
