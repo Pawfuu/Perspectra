@@ -6,6 +6,7 @@ import {
 import {
   destination, fromDisplay, orderCorners, rectangle, toDisplay, validateQuad
 } from "../Perspecta/js/geometry.js";
+import { computation, formatMatrix, mathSummary } from "../Perspecta/js/computation.js";
 
 function close(actual, expected, tol = 1e-9) {
   assert.ok(Math.abs(actual - expected) <= tol, actual + " vs " + expected);
@@ -133,6 +134,46 @@ test("actual elimination log replays to the triangular system and solved coeffic
   }
   compare(h, log.normalized.flat().slice(0, 8));
   compare(log.A.map(row => row.reduce((s, v, j) => s + v * h[j], 0)), log.b);
+});
+
+test("every reported matrix follows the actual full-precision row operation", () => {
+  const corners = [[95.11111111111111,55.125], ...sample.slice(1)];
+  const target = destination(corners);
+  const result = { ...getHomography(corners, target.corners), corners, target,
+    documentName: "test.png", source: {width:480,height:360}, working: {width:480,height:360} };
+  const { log } = result;
+  const data = computation(result);
+  const report = mathSummary(result);
+  const rows = data.system.map((row, i) => row.map(v => v / data.scales[i].divisor));
+  assert.equal(data.frames.filter(s => s.type === "pivot").length, 8);
+  let position = report.indexOf(formatMatrix(data.system, String, true));
+  assert.ok(position >= 0);
+  for (const { type, matrix, col, row, pivot, factor } of data.frames) {
+    if (type === "pivot") {
+      assert.equal(Math.abs(rows[pivot][col]), Math.max(...rows.slice(col).map(r => Math.abs(r[col]))));
+      [rows[pivot], rows[col]] = [rows[col], rows[pivot]];
+    } else if (type === "eliminate") {
+      assert.equal(factor, rows[row][col] / rows[col][col]);
+      rows[row][col] = 0;
+      for (let j = col+1; j < 9; j++) rows[row][j] -= rows[col][j] * factor;
+    }
+    assert.deepEqual(matrix, rows);
+    position = report.indexOf(formatMatrix(rows, String, true), position + 1);
+    assert.ok(position >= 0, "missing intermediate matrix in report");
+  }
+  assert.deepEqual(data.triangular, rows);
+  assert.deepEqual(log.h, log.normalized.flat().slice(0,8));
+  assert.ok(report.includes("95.11111111111111") && report.includes(log.h.join(", ")));
+  assert.equal(Math.max(...data.checks.map(c => c.error)), log.forwardError);
+  assert.equal(Math.max(...data.checks.map(c => c.inverseError)), log.inverseError);
+  assert.ok(data.residual.every(r => Math.abs(r) < 1e-12));
+  compare(data.identity, I);
+  compare(data.reverseIdentity, I);
+  const delta = 1e-4;
+  const [x,y] = log.center;
+  const derivative = (dx,dy) => transformPoint(result.H, x+dx, y+dy).map((v,k) =>
+    (v - transformPoint(result.H, x-dx, y-dy)[k]) / (2*delta));
+  compare([data.dx,data.dy], [derivative(delta,0),derivative(0,delta)], 1e-8);
 });
 
 test("rejects poles and denominator sign changes even with four finite vertices", () => {

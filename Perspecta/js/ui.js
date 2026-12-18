@@ -1,7 +1,7 @@
 import { renderQuality } from "./quality-view.js";
 import { basisAt, transformPoint } from "./math.js";
 import { toDisplay } from "./geometry.js";
-import { mathSummary } from "./export.js";
+import { renderComputation } from "./math-view.js";
 import { showDocument } from "./editor.js";
 
 export const byId = id => document.getElementById(id);
@@ -32,7 +32,7 @@ function drawArrow(ctx, x1, y1, x2, y2, color, label) {
   ctx.fillText(label, x2 + 5, y2 + 5);
 }
 
-function drawBasisDiagram({ H, corners }) {
+function drawBasisDiagram({ H, log }) {
   const w = basisCanvas.width;
   const h = basisCanvas.height;
   const cx = w / 2;
@@ -63,11 +63,10 @@ function drawBasisDiagram({ H, corners }) {
   basisCtx.lineTo(w, cy);
   basisCtx.stroke();
 
-  const center = [0, 1].map(k => corners.reduce((s, p) => s + p[k], 0) / 4);
-  const [i, j] = basisAt(H, center);
+  const [i, j] = basisAt(H, log.center);
   const scale = 47 / Math.max(Math.hypot(...i), Math.hypot(...j));
-  drawArrow(basisCtx, cx, cy, cx + scale * i[0], cy + scale * i[1], "#ef4444", "i'");
-  drawArrow(basisCtx, cx, cy, cx + scale * j[0], cy + scale * j[1], "#10b981", "j'");
+  drawArrow(basisCtx, cx, cy, cx + scale * i[0], cy + scale * i[1], "#be2634", "x");
+  drawArrow(basisCtx, cx, cy, cx + scale * j[0], cy + scale * j[1], "#087849", "y");
 }
 
 function drawGrid(result, display) {
@@ -129,15 +128,16 @@ export function drawInput({ image, corners, grid, result, drag, processing }) {
 }
 
 const steps = document.querySelectorAll(".step");
+steps.forEach((item, i) => { item.dataset.short = ["Upload", "Adjust", "Rectify", "Extract", "Export"][i]; });
 export const tabs = [...document.querySelectorAll("[role=tab]")];
 
-function workflow(state) {
-  const { image, processing, result, drag, exported, ocrDone } = state;
+function workflow(state, adjusting) {
+  const { image, processing, result, drag, ocrDone } = state;
   if (!image || processing === "loading") return 0;
   if (processing === "rectifying") return 2;
-  if (!result || drag?.previous) return 1;
+  if (!result || drag?.previous || adjusting) return 1;
   if (state.ocrProgress) return 3;
-  return exported || ocrDone ? 4 : 3;
+  return ocrDone ? 4 : 3;
 }
 
 const introductions = {
@@ -185,26 +185,32 @@ export function showView(state) {
   byId("backStudio").hidden = studio;
   document.body.dataset.panel = panel;
   const adjusting = panel === "adjust";
-  const step = workflow(state);
   const mobile = compact.matches;
+  const step = workflow(state, mobile && adjusting);
+  const job = state.ocrProgress;
+  const percent = job?.fraction == null ? "" : Math.round(job.fraction * 100) + "%";
+  steps[3].style.setProperty("--fraction", percent || "0%");
   const heading = !studio || !mobile || !image ? title :
     adjusting ? "Adjust corners" : "Document results";
   byId("heading").textContent = heading;
   document.title = heading + " · Perspectra";
   const instruction = processing === "loading" ? "Loading image" :
     processing === "rectifying" ? "Rectifying document" : !image ? "Add a photo to begin" : adjusting ? "Align all four pins" :
-    step === 4 ? "Review and export" : "Extract and review";
-  const mobileStep = adjusting && image && !processing ? 1 : step;
+    job ? (job.retrying ? "Pass 2 " : "Reading ") + (percent || "…") :
+    step === 4 ? (state.exported ? "Text exported" : "Review and export") :
+    state.ocrError ? "Retry OCR" : "Extract text";
   byId("subtitle").textContent = !studio ? introductions[view] ?? "" :
-    mobile ? "Step " + (mobileStep + 1) + " of 5 · " + instruction : "Capture. Rectify. Extract. Learn.";
+    mobile ? "Step " + (step + 1) + " of 5 · " + instruction : "Capture. Rectify. Extract. Learn.";
+  byId("extractStep").textContent = job ? (percent ? (job.retrying ? "Pass 2 " : "OCR ") + percent : "Loading…") :
+    state.ocrError && !state.ocrDone ? "Retry OCR" : "Extract text";
   steps.forEach((item, i) => {
-    const at = mobile ? mobileStep : step;
-    const done = (i < at && (i !== 3 || state.ocrDone)) || (at === 4 && i === 4 && state.exported);
+    const done = i < step || (step === 4 && i === 4 && state.exported);
+    const active = i === step && !done;
     item.classList.toggle("done", done);
-    item.classList.toggle("active", i === at && !done);
-    if (i === at && !done) item.setAttribute("aria-current", "step");
+    item.classList.toggle("active", active);
+    if (active) item.setAttribute("aria-current", "step");
     else item.removeAttribute("aria-current");
-    item.setAttribute("aria-label", item.lastElementChild.textContent + (done ? " completed" : ""));
+    item.setAttribute("aria-label", item.lastElementChild.textContent + (done ? " completed" : active ? " current" : " pending"));
   });
   tabs.forEach(tab => {
     const id = tab.getAttribute("aria-controls");
@@ -258,9 +264,10 @@ function paintResult(result, image) {
   byId("qWarp").textContent = result ? "Successful" : "Pending";
   byId("mathDetails").hidden = !result;
   byId("mathIntro").textContent = result ?
-    "Each corner contributes two equations. We center and scale both point sets, solve by Gaussian elimination with scaled partial pivoting, then convert back to pixels. The inverse maps each output pixel to the photo." :
+    "Follow the four corners through Gaussian elimination to the final image. Matrices in the walkthrough are rounded for reading. The report keeps full precision." :
     "Rectify a document in the Studio to see the calculation.";
   if (!result) {
+    renderComputation(null);
     output.getContext("2d").clearRect(0, 0, output.width, output.height);
     basisCtx.clearRect(0, 0, basisCanvas.width, basisCanvas.height);
     for (const id of ["outSizeText","matrixHOut","matrixHInvOut","detBadge","augMatrixOut","forwardError","fullH","fullInverse","fullDet"]) {
@@ -280,10 +287,10 @@ function paintResult(result, image) {
   byId("fullH").textContent = previewMatrix(H);
   byId("fullInverse").textContent = previewMatrix(inverse);
   byId("fullDet").textContent = "det(H) = " + determinant;
-  byId("augMatrixOut").textContent = mathSummary(result);
   byId("detBadge").textContent = "det(H) = " + Number(determinant.toPrecision(7));
   byId("forwardError").textContent = log.forwardError.toExponential(2) + " px";
   drawBasisDiagram(result);
+  renderComputation(result);
 }
 
 let proofResult;
@@ -330,14 +337,15 @@ function renderEditor(state, valid) {
     const confidence = hasConfidence ?
       "OCR confidence " + review.confidence + "/100 reflects the engine’s certainty about recognized words. It can miss lines. " :
       "OCR confidence unavailable. ";
-    const message = confidence + details + "Verify numbers, formulas and spacing.";
+    const size = review.pageWidth ? "OCR page " + review.pageWidth + " × " + review.pageHeight + " px. " : "";
+    const message = size + confidence + details + "Verify numbers, formulas and spacing.";
     if (note.textContent !== message) note.textContent = message;
   }
   byId("ocrEmpty").hidden = editing;
-  byId("ocrTitle").textContent = job ? (job.fraction === null ? "Loading OCR…" :
+  byId("ocrTitle").textContent = job ? (job.fraction === null ? job.stage || "Loading OCR…" :
     job.retrying ? "Checking a second pass…" : "Recognizing text…") :
     ocrError ? "Couldn’t extract text" : "Turn images into text";
-  byId("ocrHelp").textContent = job ? (job.fraction === null ? "Preparing English recognition…" :
+  byId("ocrHelp").textContent = job ? (job.fraction === null ? (job.stage ? "Checking page detail and lighting…" : "Preparing English recognition…") :
     Math.round(job.fraction * 100) + "% of this pass") :
     ocrError || (valid ? "Choose a layout for English text. Use Receipt / table to keep prices with items." :
       "Rectify a page to enable English text extraction.");
@@ -360,6 +368,13 @@ function renderEditor(state, valid) {
   byId("mobileExtract").querySelector("span").textContent = editing ? "Review text" : job ? "View progress" : "Extract text";
 }
 
+// Worker events should not redraw the input, analysis or proofing canvases.
+export function renderProgress(state) {
+  showView(state);
+  renderEditor(state, true);
+  showFeedback(state);
+}
+
 export function render(state) {
   const { result, processing, drag, image } = state;
   const valid = Boolean(result && !processing);
@@ -375,7 +390,7 @@ export function render(state) {
   else byId("rectifyBtn").removeAttribute("aria-busy");
   byId("rectifyBtn").querySelector("span").textContent =
     processing === "rectifying" ? "Rectifying…" : "Rectify document";
-  for (const id of ["copyMathBtn","copyMathBtn2","expandBtn","compareBtn","mobileExtract","showH","showInverse"]) {
+  for (const id of ["copyMathBtn","copyMathBtn2","downloadMathBtn","expandBtn","compareBtn","mobileExtract","showH","showInverse"]) {
     byId(id).disabled = !valid;
   }
   byId("downloadBtn").disabled = !valid || state.exporting;

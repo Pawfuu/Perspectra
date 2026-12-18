@@ -117,13 +117,17 @@ h1 { font-size: clamp(1.7rem, 2vw, 2.2rem); font-weight: 750; letter-spacing: -.
 .steps { display: flex; list-style: none; margin-bottom: var(--gap); padding: 16px clamp(16px, 2.2vw, 48px); border-radius: 13px; }
 .step { display: flex; align-items: center; gap: 10px; font-size: .875rem; color: var(--secondary); font-weight: 550; }
 .step:not(:last-child) { flex: 1; }
-.step:not(:last-child)::after { content: ""; flex: 1; height: 2px; background: #e4e4f0; margin: 0 clamp(12px, 1.6vw, 40px) 0 clamp(2px, 1vw, 30px); }
-.step.done::after { background: #cfc4ff; }
+@media (min-width: 861px) {
+  .step:not(:last-child)::after { content: ""; flex: 1; height: 2px; background: #e4e4f0; margin: 0 clamp(12px, 1.6vw, 40px) 0 clamp(2px, 1vw, 30px); }
+  .step.done::after { background: #ab9bef; }
+}
 .step-dot { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: .8rem; font-weight: 650; background: #eeedf6; }
 .step.done { color: var(--ink); }
 .step.active { color: var(--link); font-weight: 650; }
-.step.active .step-dot, .step.done .step-dot { color: white; background: var(--primary); }
-.step.active .step-dot { box-shadow: 0 0 0 4px var(--soft); }
+.step.done .step-dot { color: white; background: var(--primary); }
+.step.active .step-dot { background: white; border: 2px solid var(--primary); box-shadow: 0 0 0 4px var(--soft); }
+.step-dot { flex: none; }
+#extractStep { font-variant-numeric: tabular-nums; }
 .step.done .step-dot svg { display: block !important; width: 17px; stroke-width: 2.6; }
 .workspace, .reports { display: grid; gap: var(--gap); grid-template-columns: repeat(3, minmax(0,1fr)); }
 .reports { grid-template-columns: 1.05fr 1fr; margin-top: var(--gap); align-items: start; }
@@ -215,6 +219,28 @@ figure canvas { width: min(100%, 170px); background: #fff; border: 1px solid #e6
 .facts div { flex: 1 1 140px; padding: 16px; background: #f6f6fb; border-radius: 10px; color: var(--secondary); font-size: .85rem; }
 .facts span { display: block; color: var(--ink); font-weight: 650; margin-top: 6px; }
 #augMatrixOut { max-height: 60vh; padding: 16px; }
+#tab-math-log .actions { flex-wrap: wrap; gap: 8px; }
+#mathDetails p { color: var(--secondary); font-size: .92rem; max-width: 84ch; margin: 12px 0; }
+#mathDetails .inspector-matrices > section { min-width: 0; }
+.derivation { margin-top: 22px; }
+.derivation details { border-top: 1px solid var(--border); padding: 6px 0; }
+.derivation details[open] { padding-bottom: 22px; }
+.derivation details > summary { font-size: 1rem; margin: 0; text-align: left; }
+.derivation details[open] > summary { color: var(--link); }
+.derivation h3 { font-size: .95rem; margin: 20px 0 8px; }
+.table-scroll { overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
+.table-scroll table { border-collapse: collapse; width: 100%; text-align: left; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.table-scroll th, .table-scroll td { padding: 9px 14px; white-space: nowrap; }
+.table-scroll th { background: #f6f6fb; }
+.table-scroll td { border-top: 1px solid #eeeef5; }
+#cornerChecks tr:last-child { font-weight: 650; }
+.trace-controls, .local-map { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.trace-controls select { min-height: 44px; padding: 0 10px; font: inherit; font-size: .9rem; border: 1px solid var(--border); border-radius: 8px; background: white; color: var(--link); }
+#mathDetails #operation { min-height: 3em; white-space: pre-line; font-weight: 600; color: var(--ink); font-variant-numeric: tabular-nums; }
+#intermediate mark { color: var(--link); background: #e5dfff; }
+.local-map { gap: 24px; }
+.local-map div { flex: 1 1 240px; overflow-wrap: anywhere; }
+#directions { white-space: pre-line; font-family: Consolas, monospace; }
 
 /* Home */
 #documentName { display: flex; align-items: center; gap: 8px; margin: -10px 0 18px; font-size: .82rem; color: var(--secondary); overflow-wrap: anywhere; }
@@ -369,7 +395,7 @@ dialog::backdrop { background: #17152d88; }
 
 @media (max-width: 860px) {
   :root { --rail: 0px; --stage: clamp(240px, min(86vw, 46svh), 520px); }
-  .desktop, footer, nav:not(.open), .step::after,
+  .desktop, footer, nav:not(.open),
   body[data-panel=adjust] #tab-studio :is(.results-nav, #preview, #text, #quality, #editBtn),
   body:not([data-panel=adjust]) #adjust,
   body:not([data-panel=preview]) #preview,
@@ -388,10 +414,13 @@ dialog::backdrop { background: #17152d88; }
   h1 { font-size: clamp(1.23rem, 5.7vw, 1.7rem); }
   .page-head p { font-size: .8rem; }
   .page-head .btn { padding: 0 12px; gap: 6px; font-size: .825rem; }
-  .steps { background: none; border: none; padding: 0; box-shadow: none; gap: 8px; margin-bottom: 20px; }
-  .step { flex: 1; border-radius: 6px; background: #dcdeec; height: 6px; }
+  .steps { background: none; border: none; padding: 0; box-shadow: none; gap: 6px; margin-bottom: 16px; }
+  .step { flex: 1; flex-direction: column; gap: 5px; font-size: .75rem; }
   .step > span { display: none; }
-  .step.done, .step.active { background: var(--primary); }
+  .step::before { content: ""; width: 100%; height: 6px; background: #d9dbeb; border-radius: 6px; }
+  .step.done::before { background: var(--primary); }
+  .step.active::before { background: linear-gradient(to right,var(--primary) var(--fraction,0%),#e4defc 0); box-shadow: inset 0 0 0 1.5px var(--primary); }
+  .step::after { content: attr(data-short); }
   .workspace, .reports { display: block; }
   .card { padding: 14px; }
   #text { display: flex; align-items: stretch; }
@@ -415,6 +444,12 @@ dialog::backdrop { background: #17152d88; }
   body[data-panel=quality] .reports { margin-top: 0; }
 }
 @media (max-width: 480px) {
+  #tab-math-log .actions { width: 100%; }
+  #tab-math-log .actions button { flex: 1; padding: 0 4px; font-size: .8rem; }
+  .trace-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .trace-controls select { grid-row: 1; grid-column: 1/-1; }
+  .table-scroll th, .table-scroll td { padding: 8px; }
+  .local-map { justify-content: center; gap: 0; }
   .quality-content { flex-direction: column-reverse; align-items: stretch; }
   .metrics { gap: 12px; }
   .rating { text-align: center; }

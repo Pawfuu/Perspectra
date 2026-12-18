@@ -84,6 +84,10 @@ async function testCrop() {
   const page = await recognitionPage(result.pixels, image, result, new AbortController().signal);
   check(result.pixels.width < 600 && page.width === 920 && page.height === 510 &&
     page.toDataURL() === fixture("notes").toDataURL(), "original file supplies real pixels for small crop");
+  const state = { image, result };
+  await extractText(state, result.pixels, () => {}, () => true);
+  check(state.ocrReview?.pageWidth === 920 && state.ocrReview.pageHeight === 510 &&
+    flat(state.extractedText) === flat(cases[0][1]), "worker reads the high-resolution correction");
 }
 
 async function studio() {
@@ -156,27 +160,65 @@ async function studio() {
   check(id("errorBox").textContent.includes("English OCR model") && editor.value === value &&
     !id("downloadBtn").disabled && !id("extractBtn").disabled, "missing model leaves the workspace usable");
   const Worker = w.Worker;
-  w.Worker = class extends Worker {
+  let spawned = 0, terminated = 0;
+  class TrackedWorker extends Worker {
+    constructor(...args) { super(...args); spawned++; }
+    terminate() { terminated++; super.terminate(); }
+  }
+  w.Worker = class extends TrackedWorker {
+    postMessage() {} // Simulate initialization that never resolves.
+  };
+  click("extractBtn");
+  await until(() => spawned === 1);
+  click("extractBtn");
+  await wait(50);
+  check(terminated === 1 && id("progress").hidden && editor.value === value,
+    "cancellation releases a stalled startup before createWorker resolves");
+  w.Worker = class extends TrackedWorker {
     constructor() { super("/tests/missing-ocr-worker.js"); }
   };
   await run();
-  w.Worker = Worker;
-  check(!id("errorBox").hidden && !id("downloadBtn").disabled && editor.value === value &&
+  check(terminated === 2 && !id("errorBox").hidden && !id("downloadBtn").disabled && editor.value === value &&
     editor.querySelector("b,strong"), "unavailable worker preserves edits, formatting and PNG");
+  w.Worker = class extends TrackedWorker {
+    postMessage(message, ...options) {
+      if (message.action !== "recognize") return super.postMessage(message, ...options);
+      setTimeout(() => this.dispatchEvent(new w.Event("messageerror")), 0);
+    }
+  };
   await run();
-  check(editor.value === first && !editor.querySelector("b,strong"), "confirmed re-extraction recovers after failure");
+  check(terminated === 3 && id("errorBox").textContent.includes("could not read") &&
+    editor.value === value && !id("exportTextBtn").disabled, "asynchronous worker failure terminates and keeps edits");
+  w.Worker = TrackedWorker;
+  await run();
+  check(terminated === 4 && editor.value === first && !editor.querySelector("b,strong"), "confirmed re-extraction recovers after failure");
 
   const files = new w.DataTransfer();
   const blob = await new Promise(resolve => fixture("receipt").toBlob(resolve));
   files.items.add(new w.File([blob], "new.png", {type:"image/png"}));
   click("extractBtn");
   await until(() => id("progress").hasAttribute("value"));
-  id("imageUpload").files = files.files;
-  id("imageUpload").dispatchEvent(new w.Event("change"));
+  function upload(list) {
+    id("imageUpload").files = list;
+    id("imageUpload").dispatchEvent(new w.Event("change"));
+  }
+  upload(files.files);
   await until(ready);
   await wait(500);
-  check(!editor.value && id("ocrReview").hidden && id("progress").hidden && id("exportDocxBtn").disabled,
+  check(terminated === spawned && !editor.value && id("ocrReview").hidden && id("progress").hidden && id("exportDocxBtn").disabled,
     "upload during active recognition clears the old document and job");
+  const other = new w.DataTransfer();
+  const otherBlob = await new Promise(resolve => fixture("notes").toBlob(resolve));
+  other.items.add(new w.File([otherBlob], "notes.png", {type:"image/png"}));
+  for (const list of [files.files, other.files, other.files]) {
+    upload(list);
+    await until(ready);
+    check(!editor.value && id("exportTextBtn").disabled && id("augMatrixOut").textContent.includes(list[0].name),
+      "fresh text and current report on upload of " + list[0].name);
+    await run();
+    check(editor.value.trim() && terminated === spawned, "new document recognized and worker released");
+  }
+  w.Worker = Worker;
 }
 try {
   await compare();

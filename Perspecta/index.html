@@ -42,7 +42,7 @@
     <nav id="nav" aria-label="Workspace">
       <button class="nav-item" data-tab="home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>Home</button>
       <button class="nav-item" data-tab="studio"><svg class="icon" aria-hidden="true"><use href="#i-studio"/></svg>Document Studio</button>
-      <button class="nav-item" data-tab="math-log"><svg class="icon" aria-hidden="true"><use href="#i-math"/></svg>Math Inspector</button>
+      <button class="nav-item" data-tab="math-log"><svg class="icon" aria-hidden="true"><use href="#i-math"/></svg>Math Explorer</button>
       <button class="nav-item" data-tab="quality"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Quality Analyzer</button>
       <button class="nav-item" data-tab="ocr"><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg>OCR Editor</button>
       <button class="nav-item" data-tab="help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>Help</button>
@@ -73,7 +73,7 @@
         <path d="M-8 56 C95 -32 132 174 250 24" fill="none" stroke="#a78bfa"/>
         <g fill="#d8c6ff"><circle cx="43" cy="32" r="3"/><circle cx="171" cy="76" r="3"/></g>
       </svg>
-      <strong>See beyond the page.</strong><span>MATH 018 · LE2</span>
+      <strong>See beyond the page.</strong>
     </footer>
   </aside>
 
@@ -135,7 +135,7 @@
         <button class="link" data-go="help">How it works<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
       </div>
       <div class="home-tools">
-        <button class="card" data-go="math-log"><svg class="icon" aria-hidden="true"><use href="#i-math"/></svg><strong>Math Inspector</strong><span>Follow the matrices and row operations for your four corners.</span></button>
+        <button class="card" data-go="math-log"><svg class="icon" aria-hidden="true"><use href="#i-math"/></svg><strong>Math Explorer</strong><span>Follow the matrices and row operations for your four corners.</span></button>
         <button class="card" data-go="quality"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><strong>Quality Analyzer</strong><span>Check six image measurements and see what to improve.</span></button>
         <button class="card" data-go="ocr"><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg><strong>OCR Editor</strong><span>Review the scan beside editable text. Export TXT or DOCX.</span></button>
       </div>
@@ -145,8 +145,8 @@
         <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>1</span></span><span>Upload</span></li>
         <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>2</span></span><span>Adjust corners</span></li>
         <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>3</span></span><span>Rectify</span></li>
-        <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>4</span></span><span>Extract text</span></li>
-        <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>5</span></span><span>Export</span></li>
+        <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>4</span></span><span id="extractStep">Extract text</span></li>
+        <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>5</span></span><span>Export text</span></li>
       </ol>
       <div class="mobile results-nav">
         <div role="tablist" aria-label="Document results">
@@ -271,12 +271,12 @@
               <p id="detBadge">—</p>
             </div>
             <figure>
-              <canvas id="basisPreviewCanvas" width="180" height="140" aria-label="Local basis at the pin centroid. Red i prime, green j prime."></canvas>
-              <figcaption>Local basis of H</figcaption>
+              <canvas id="basisPreviewCanvas" width="180" height="140" aria-label="Local basis at the pin centroid. Red x direction, green y direction."></canvas>
+              <figcaption>Jacobian at pin centroid</figcaption>
             </figure>
           </div>
           <div class="tools">
-            <button id="exploreBtn" class="link">View computation<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <button id="exploreBtn" class="link">Open Math Explorer<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
             <button id="copyMathBtn" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy math</span></button>
           </div>
         </details>
@@ -288,20 +288,87 @@
       <section class="card">
         <div class="card-head">
           <h2><svg class="icon" aria-hidden="true"><use href="#i-math"/></svg>Perspective transformation</h2>
-          <button id="copyMathBtn2" class="btn primary" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy all steps</span></button>
+          <div class="actions">
+            <button id="copyMathBtn2" class="btn soft" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy all steps</span></button>
+            <button id="downloadMathBtn" class="btn primary" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Save report</button>
+          </div>
         </div>
         <p id="mathIntro">Rectify a document in the Studio to see the calculation.</p>
         <div id="mathDetails" hidden>
+          <div class="facts"><div>Destination<span id="targetSize"></span></div><div>Matrix<span id="qInvertible"></span></div><div>Rectification<span id="qWarp"></span></div><div>Max. forward error<span id="forwardError"></span></div></div>
           <div class="inspector-matrices">
-            <section><h3>Homography H</h3><pre id="fullH" tabindex="0" aria-label="Homography"></pre></section>
-            <section><h3>Inverse H⁻¹</h3><pre id="fullInverse" tabindex="0" aria-label="Inverse homography"></pre></section>
+            <section><h3>H · Photo → page</h3><pre id="fullH" tabindex="0" aria-label="Homography"></pre>
+              <p>H projects a point from the photo onto the page. Divide the first two coordinates by the third to get pixels.</p></section>
+            <section><h3>H⁻¹ · Page → photo</h3><pre id="fullInverse" tabindex="0" aria-label="Inverse homography"></pre>
+              <p>For every output pixel, H⁻¹ locates the point to sample in the photo. Bilinear interpolation blends its neighbors.</p></section>
           </div>
           <p id="fullDet"></p>
-          <div class="facts"><div>Matrix<span id="qInvertible"></span></div><div>Rectification<span id="qWarp"></span></div><div>Sampling<span>Bilinear</span></div><div>Max. forward error<span id="forwardError"></span></div></div>
-          <details open>
-            <summary>Full computation log<svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
-            <pre id="augMatrixOut" tabindex="0" aria-label="Full computation log">—</pre>
-          </details>
+          <div class="derivation">
+            <details open>
+              <summary><span>1. Corner pairs and equations</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p id="sourceDimensions"></p>
+              <div class="table-scroll" tabindex="0"><table><thead><tr><th>Corner</th><th>Source (x, y)</th><th>Destination (u, v)</th></tr></thead><tbody id="cornerPairs"></tbody></table></div>
+              <p>Pixel centers start at (0, 0). The last column is width − 1 and the last row is height − 1. Each corner supplies two equations.</p>
+              <p>To keep the coefficients comparable, center each set of points and scale its mean distance from the origin to √2. In these normalized coordinates we can set the last entry of Hₙ to 1.</p>
+              <div class="inspector-matrices">
+                <section><h3>Source normalization Ts</h3><pre id="sourceT" tabindex="0"></pre></section>
+                <section><h3>Destination normalization Td</h3><pre id="targetT" tabindex="0"></pre></section>
+              </div>
+              <h3>Homography equations in normalized coordinates</h3>
+              <div class="table-scroll" tabindex="0"><table><thead><tr><th>Rows</th><th>Normalized (x, y)</th><th>Normalized (u, v)</th></tr></thead><tbody id="normalizedPairs"></tbody></table></div>
+              <p>Read h1 through h8 across the rows of Hₙ. Multiply by w and collect the unknowns to get the two rows below.</p>
+              <pre id="equations" tabindex="0"></pre>
+              <h3>Original 8 × 9 augmented matrix [A | b]</h3>
+              <pre id="originalSystem" tabindex="0"></pre>
+            </details>
+            <details>
+              <summary><span>2. Pivot selection and row operations</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p>Divide each row by its largest absolute coefficient, using only the eight columns left of the divider to choose the divisor. This also scales the right side.</p>
+              <pre id="scales" tabindex="0"></pre>
+              <p>In each column, choose the largest absolute entry on or below the diagonal. Swap it into place, then subtract multiples of that pivot row to clear the entries below. Each highlighted row shows the result of the current step.</p>
+              <div class="trace-controls">
+                <button id="prevFrame" class="btn outline">Previous</button>
+                <select id="traceFrame" aria-label="Elimination step"></select>
+                <button id="nextFrame" class="btn outline">Next</button>
+              </div>
+              <p id="operation" role="status"></p>
+              <pre id="intermediate" tabindex="0" aria-label="Matrix after this operation"></pre>
+            </details>
+            <details>
+              <summary><span>3. Upper triangular system and back-substitution</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p>Start with row 8. In each row, subtract the terms already solved from the right side, then divide by the diagonal entry.</p>
+              <pre id="triangular" tabindex="0"></pre>
+              <h3>Back-substitution</h3><pre id="substitution" tabindex="0"></pre>
+              <h3>Solution vector h</h3><pre id="solution" tabindex="0"></pre>
+              <h3>Normalized homography Hₙ</h3><pre id="normalized" tabindex="0"></pre>
+              <p>Restore pixel units with H = Td⁻¹ Hₙ Ts. Its nonzero determinant allows the reverse map H⁻¹ = Ts⁻¹ Hₙ⁻¹ Td.</p>
+            </details>
+            <details>
+              <summary><span>4. Numerical verification</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p>Substitute the solution into all eight equations. The residual A h − b should be close to zero, and both matrix products should approach the identity.</p>
+              <pre id="residual" tabindex="0"></pre>
+              <div class="inspector-matrices">
+                <section><h3>H H⁻¹</h3><pre id="identity" tabindex="0"></pre></section>
+                <section><h3>H⁻¹ H</h3><pre id="reverseIdentity" tabindex="0"></pre></section>
+              </div>
+              <h3>Corner mapping residuals</h3>
+              <p>Measure the distance between each projected point and its expected position in pixels. The inverse check starts at the destination corner.</p>
+              <div class="table-scroll" tabindex="0"><table><thead><tr><th>Corner</th><th>Forward error (px)</th><th>Inverse error (px)</th></tr></thead><tbody id="cornerChecks"></tbody></table></div>
+            </details>
+            <details>
+              <summary><span>5. Local directions and the Jacobian</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p>Matrix multiplication by H is linear in homogeneous coordinates. Division by w generally makes the Cartesian mapping nonlinear, so the local directions can change across the page.</p>
+              <div class="local-map">
+                <figure><canvas id="localBasis" width="180" height="140" aria-label="Jacobian columns at the source centroid"></canvas><figcaption>Right is +x and down is +y</figcaption></figure>
+                <div><p id="anchor"></p><p id="directions"></p></div>
+              </div>
+              <p>For the projected point p = (u, v), the derivative is Jᵢⱼ = (Hᵢⱼ − pᵢ H₃ⱼ) / w. Each arrow shows a column of J at the mean of the four source pins. Both use the same drawing scale.</p>
+            </details>
+            <details>
+              <summary><span>6. Full-precision computation report</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <pre id="augMatrixOut" tabindex="0" aria-label="Full computation log">—</pre>
+            </details>
+          </div>
         </div>
       </section>
     </div>

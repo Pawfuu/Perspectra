@@ -1,37 +1,11 @@
 import { createDocx } from "./docx.js";
 
-const matrix = rows => rows.map(row => "[ " + row.join("  ") + " ]").join("\n");
+import { mathSummary } from "./computation.js";
+export { mathSummary };
 
-function formatStep(step) {
-  const { col, pivot, row, type } = step;
-  if (type === "scale") return "R" + (row + 1) + " ← R" + (row + 1) + " / " + step.divisor;
-  if (type === "pivot") {
-    const swap = pivot === col ? "" : "swap R" + (col + 1) + " and R" + (pivot + 1) + ", ";
-    return "Column " + (col + 1) + " • " + swap + "pivot " + step.value;
-  }
-  if (type === "eliminate") {
-    return "R" + (row + 1) + " ← R" + (row + 1) + " − (" + step.factor + ") R" + (col + 1);
-  }
-  if (type === "triangular") return "\nUpper triangular system\n" + matrix(step.matrix) + "\n";
-  return "h" + (row + 1) + " = " + step.rhs + " / " + step.divisor + " = " + step.value;
-}
-
-// Serialize numbers directly from the committed result, never from rounded DOM text.
-export function mathSummary({ corners, target, H, inverse, determinant, log }) {
-  const system = log.A.map((row, i) => [...row, "|", log.b[i]]);
-  return [
-    "Perspectra • MATH 018 • Source → destination pixel centers",
-    ...corners.map((p, i) => "(" + p.join(", ") + ") → (" + target.corners[i].join(", ") + ")"),
-    "", "Source normalization Ts", matrix(log.sourceT),
-    "Destination normalization Td", matrix(log.targetT),
-    "", "Normalized [A | b] • row-major h1 to h8, h9 = 1", matrix(system),
-    "", ...log.steps.map(formatStep),
-    "", "Normalized Hn", matrix(log.normalized),
-    "H = Td⁻¹ Hn Ts", matrix(H), "det(H) = " + determinant,
-    "H⁻¹ = Ts⁻¹ Hn⁻¹ Td", matrix(inverse),
-    "Maximum forward error (px) = " + log.forwardError,
-    "Maximum inverse error (px) = " + log.inverseError
-  ].join("\n");
+export function downloadMath(result) {
+  const text = mathSummary(result);
+  download(new Blob([text], { type: "text/plain;charset=utf-8" }), "Perspectra-Computation.txt");
 }
 
 export async function copyText(text) {

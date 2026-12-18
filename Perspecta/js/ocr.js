@@ -17,8 +17,7 @@ async function loadEngine() {
   }
 }
 
-/** Check model availability before startup, when the worker handle is still
- * inaccessible. Hosts without HEAD support fall back to Tesseract's GET. */
+/** Hosts without HEAD support fall back to Tesseract's GET. */
 async function checkEnglish(signal) {
   try {
     const response = await fetch(assets + "eng.traineddata.gz", { method: "HEAD", signal, mode: "same-origin" });
@@ -32,14 +31,15 @@ async function checkEnglish(signal) {
 
 /** Run one isolated English worker per extraction, including at most one retry. */
 async function recognize(canvas, signal, progress, { image, result, ocrMode = "notes" }) {
-  let worker, timer, fail;
+  let worker, nativeWorker, fail;
   let retrying = false;
   const resources = new AbortController();
   const interrupted = new Promise((_, reject) => { fail = reject; });
   const stop = () => fail(new Error("Text recognition cancelled."));
   signal.addEventListener("abort", stop, { once: true });
-  timer = setTimeout(() => fail(new Error("Recognition timed out. Try a smaller crop.")), 120000);
-  let closed = false;
+  const timer = setTimeout(() => fail(new Error("Recognition timed out. Try a smaller crop.")), 120000);
+  const workerFailed = () => fail(new Error(worker ? "OCR could not read this page. Check the crop and retry." :
+    "Could not load local OCR resources. Check the worker and English model files."));
   try {
     const [engine] = await Promise.race([
       Promise.all([loadEngine(), checkEnglish(resources.signal)]), interrupted
@@ -50,30 +50,33 @@ async function recognize(canvas, signal, progress, { image, result, ocrMode = "n
     const ready = engine.createWorker("eng", engine.OEM.LSTM_ONLY, {
       workerPath: assets + "worker.min.js", workerBlobURL: false,
       corePath: assets, langPath: assets, cacheMethod: "none",
-      errorHandler: () => fail(new Error(worker ? "OCR could not read this page. Check the crop and retry." :
-        "Could not load local OCR resources. Check the worker and English model files.")),
+      // Local bundle hook. createWorker can hang or reject before it returns
+      // a public handle. Keep the native handle from the instant it spawns.
+      onWorker(instance) {
+        nativeWorker = instance;
+        instance.addEventListener("error", workerFailed);
+        instance.addEventListener("messageerror", workerFailed);
+      },
+      errorHandler: workerFailed,
       logger: event => {
         if (event.status === "recognizing text" && Number.isFinite(event.progress)) {
           progress(event.progress, retrying);
         }
       }
-    }).then(instance => {
-      // Initialization may finish after the document has been replaced.
-      if (closed) return instance.terminate();
-      worker = instance;
     });
     try {
-      await Promise.race([ready, interrupted]);
+      worker = await Promise.race([ready, interrupted]);
     } catch (error) {
       if (error instanceof Error) throw error;
       throw new Error("Could not load the local OCR worker. Check the worker files and retry.");
     }
     signal.throwIfAborted();
-    progress(0);
-    const page = normalizeLighting(await Promise.race([recognitionPage(canvas, image, result, signal), interrupted]));
+    progress(null, false, "Preparing rectified image…");
+    const page = normalizeLighting(await Promise.race([recognitionPage(canvas, image, result, resources.signal), interrupted]));
     async function read(input, mode) {
       await Promise.race([worker.setParameters({ tessedit_pageseg_mode: modes[mode] }), interrupted]);
       signal.throwIfAborted();
+      progress(0, retrying);
       // The bundled core estimates residual skew and skips rotation for near-level pages.
       const { data } = await Promise.race([
         worker.recognize(input, { rotateAuto: true }, { text: true, blocks: true }), interrupted
@@ -87,17 +90,18 @@ async function recognize(canvas, signal, progress, { image, result, ocrMode = "n
       const mode = ocrMode === "notes" && (!first.text || first.confidence < 85) ? "sparse" : ocrMode;
       if (larger !== page || mode !== ocrMode) {
         retrying = true;
-        progress(0, true);
         best = preferRetry(first, await read(larger, mode));
       }
     }
-    return best;
+    return { ...best, pageWidth: page.width, pageHeight: page.height };
   } finally {
-    closed = true;
     resources.abort();
     clearTimeout(timer);
     signal.removeEventListener("abort", stop);
-    await worker?.terminate();
+    nativeWorker?.removeEventListener("error", workerFailed);
+    nativeWorker?.removeEventListener("messageerror", workerFailed);
+    if (worker) await worker.terminate();
+    else nativeWorker?.terminate();
   }
 }
 
@@ -112,11 +116,12 @@ export async function extractText(state, canvas, update, confirmDiscard, run = r
   state.copyFeedback = null;
   update();
   try {
-    const result = await run(canvas, job.controller.signal, (fraction, retrying = false) => {
+    const result = await run(canvas, job.controller.signal, (fraction, retrying = false, stage = "") => {
       if (!active()) return;
-      job.fraction = fraction;
+      job.fraction = Number.isFinite(fraction) ? Math.max(0, Math.min(1, fraction)) : null;
+      job.stage = stage;
       job.retrying = retrying;
-      update();
+      update(job);
     }, state);
     if (!active()) return;
     const { text, ...review } = typeof result === "string" ? { text: result } : result;

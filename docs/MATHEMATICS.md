@@ -2,6 +2,14 @@
 
 The model assumes one flat page and a pinhole-like perspective view. It cannot infer a sheet’s physical dimensions or undo curved paper and lens distortion from four points alone. All coordinates below refer to **pixel centers**, with x increasing rightward and y downward.
 
+## Using Math Explorer for examination documentation
+
+Open **Math Explorer** after rectifying the image. Expand **Pivot selection and row operations** and use the selector or Previous and Next buttons. The starting frame contains all scaled rows. Each subsequent frame shows the matrix immediately after the displayed pivot selection or elimination. The highlighted row is the pivot row after a swap or the updated row after subtraction. The last frame agrees with the upper triangular system in the next section.
+
+**Save report** downloads the same UTF-8 text shown under **Full-precision computation report** and sent by **Copy all steps**. Each calculation is tied to the committed crop. It includes the filename, source and working sizes, destination raster, pixel and normalized corner pairs, equations, matrix snapshots, substitutions, pixel maps, local derivatives and numerical checks. The report describes the corrected image used for PNG. OCR can privately re-sample a more detailed region without replacing this calculation. A new selection clears the old walkthrough and disables its export while correction is pending or invalid.
+
+To reproduce the calculation, use the original normalized 8×9 system in the report. Apply the row divisors, swaps and elimination factors in order, setting each eliminated entry to zero. Back-substitute from h8 to h1. The report serializes JavaScript numbers directly using round-trip decimal strings. UI rounding never feeds back into the solve. Different operation orders or numerical libraries can produce small differences in the last digits.
+
 ## 1. Validate the page before solving
 
 [Geometry](../Perspecta/js/geometry.js) accepts four finite points inside the decoded image. For an unordered initial set, sort by angle around the centroid and start near the top left using minimum x + y. This starting-corner heuristic cannot infer reading orientation. During editing the pin labels stay fixed. Reordering a crossed drag would silently change which edges correspond.
@@ -115,7 +123,7 @@ Here u = 28 − 280/x and v = 20(y−10)/x. The last coefficient is zero, yet w 
 
 ## 7. Interpret the local basis
 
-The input grid maps output lines back through H⁻¹. Its u and v arrows show quarter-page segments. The separate basis diagram describes **forward** changes at the arithmetic mean of the four source pins. A projective map generally has no single global 2D basis transformation.
+The input grid maps output lines back through H⁻¹. Its u and v arrows show quarter-page segments. The separate basis diagram describes **forward** changes at the arithmetic mean of the four source pins. Multiplication by H is linear in homogeneous coordinates. Division by the position-dependent third component generally makes the Cartesian map nonlinear. The first two columns of H alone therefore cannot describe global changes in Cartesian directions.
 
 At the anchor, let (u,v) be the projected point and w its denominator. Differentiating each quotient gives the Jacobian
 

@@ -43,8 +43,8 @@
     selectTab("math-log");
     check(id("fullH").textContent === id("matrixHOut").textContent &&
       id("fullInverse").textContent === id("matrixHInvOut").textContent &&
-      id("fullDet").textContent.includes("det(H) = ") && w.document.title.startsWith("Math Inspector"),
-      "Math Inspector shows both matrices and the live determinant");
+      id("fullDet").textContent.includes("det(H) = ") && w.document.title.startsWith("Math Explorer"),
+      "Math Explorer shows both matrices and the live determinant");
     const logText = id("augMatrixOut").textContent;
     check(!id("tab-math-log").hidden && logText.includes("Upper triangular system") &&
       logText.includes("h8 = ") && logText.includes("Maximum inverse error"), "navigation and actual row log");
@@ -55,6 +55,17 @@
     id("copyMathBtn2").click();
     await until(() => id("copyMathBtn2").textContent === "Copied!");
     check(copied === logText, "copy handler sends the full computation to a test clipboard");
+    const trace = id("traceFrame");
+    check(id("cornerPairs").rows.length === 4 && id("cornerChecks").rows.length === 5 &&
+      id("originalSystem").textContent.split("\n").length === 8 && id("targetSize").textContent === "377 × 285 px",
+      "live coordinates, dimensions, original matrix and four residuals");
+    id("nextFrame").click();
+    check(id("operation").textContent.includes("pivot") && id("intermediate").querySelector("mark"),
+      "pivot selection highlights the current row");
+    trace.selectedIndex = trace.options.length - 1;
+    trace.dispatchEvent(new w.Event("change"));
+    check(id("intermediate").textContent === id("triangular").textContent &&
+      id("nextFrame").disabled, "last frame agrees with upper triangular system");
     selectTab("studio");
     id("qualityDetails").click();
     check(!id("tab-quality").hidden && id("measurements").children.length === 6 &&
@@ -94,6 +105,8 @@
     w.HTMLAnchorElement.prototype.click = originalClick;
     check(download[0] === "Perspectra-Rectified.png" && download[1].startsWith("blob:"),
       "PNG handler prepares a named blob download, intercepted before disk write");
+    check(w.document.querySelector(".step.active")?.contains(id("extractStep")) &&
+      w.document.querySelectorAll(".step.done").length === 3, "PNG leaves optional OCR and text export incomplete");
     const overlay = input.toDataURL();
     id("gridToggle").click();
     check(input.toDataURL() !== overlay && output.toDataURL() === png, "overlay changes only the input");
@@ -137,7 +150,8 @@
       pointer("pointermove", 135,70,2);
       check(id("srcCoordsText").textContent === initial, "ignore second pointer before " + type);
       pointer("pointermove", 135,70);
-      check(id("downloadBtn").disabled && id("copyMathBtn").disabled, "dirty crop disables exports");
+      check(id("downloadBtn").disabled && id("copyMathBtn").disabled && id("downloadMathBtn").disabled &&
+        !id("intermediate").textContent && !id("cornerPairs").rows.length, "dirty crop clears the trace and disables exports");
       check(id("qualityScore").textContent === "—" && id("qualityDetails").disabled, "no stale analysis during drag");
       pointer(type, 135,70);
       await until(() => !id("downloadBtn").disabled);
@@ -190,6 +204,13 @@
       id("measurements").querySelectorAll("summary .neutral").length === 6 && id("detailScore").textContent === "—",
       "blank page reports raw readings and source limits without ratings");
     log(id("outSizeText").textContent);
+    w.HTMLAnchorElement.prototype.click = function () { download = [this.download, this.href]; };
+    id("downloadMathBtn").click();
+    w.HTMLAnchorElement.prototype.click = originalClick;
+    const report = await (await fetch(download[1])).text();
+    check(download[0] === "Perspectra-Computation.txt" && report === id("augMatrixOut").textContent &&
+      report.includes("white.png") && report.includes("1663 × 1248 px") && !report.includes("MATH 018 sample") &&
+      trace.selectedIndex === 0, "new upload resets the stepper and downloads its own full-precision report");
     const blob = await new Promise(r => output.toBlob(r));
     const bitmap = await createImageBitmap(blob);
     check(blob.type === "image/png" && bitmap.width === output.width && bitmap.height === output.height,

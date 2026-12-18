@@ -53,7 +53,10 @@ export function rectifyImage(image, corners) {
   const target = documentDestination(corners, image.source, image.pixels);
   const solution = getHomography(corners, target.corners);
   const pixels = warp(image.pixels, image.source, target, solution.inverse);
-  return { ...solution, corners, target, pixels };
+  const size = ({ width, height }) => ({ width, height });
+  return { ...solution, corners: corners.map(p => [...p]), target, pixels,
+    documentName: image.original?.name ?? (image.original ? "MATH 018 sample" : "Document"),
+    source: size(image.source), working: size(image.pixels) };
 }
 
 function surface({ width, height }) {

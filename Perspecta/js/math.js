@@ -44,7 +44,7 @@ export function multiply(A, B) {
 
 // Scale each *entire* equation before elimination, not just the pivot comparison.
 // This avoids forming factors such as 1e-200 / 1e200 on the unscaled matrix.
-export function solveGauss(A, b, steps = []) {
+export function solveGauss(A, b, steps = [], snapshots = false) {
   if (!Array.isArray(b)) throw new Error("Expected one right-hand side.");
   const n = b.length;
   validateMatrix(A, n, n);
@@ -55,6 +55,13 @@ export function solveGauss(A, b, steps = []) {
     return [...row, b[i]].map(value => quotient(value, divisor));
   });
   const M = scaled.map(row => [...row]);
+  // Copy the actual rows at each operation. Only the eight-equation teaching
+  // trace opts into this storage cost. Neither A nor the live rows are rounded.
+  const record = step => {
+    if (snapshots) step.matrix = M.map(row => [...row]);
+    steps.push(step);
+  };
+  if (snapshots) record({ type: "scaled" });
   for (let col = 0; col < n; col++) {
     let pivot = col;
     for (let r = col + 1; r < n; r++) {
@@ -62,15 +69,16 @@ export function solveGauss(A, b, steps = []) {
     }
     if (Math.abs(M[pivot][col]) <= EPS) throw new Error("The linear system is singular or ill-conditioned.");
     [M[col], M[pivot]] = [M[pivot], M[col]];
-    steps.push({ type: "pivot", col, pivot, value: M[col][col] });
+    record({ type: "pivot", col, pivot, value: M[col][col] });
     for (let row = col + 1; row < n; row++) {
-      const factor = quotient(M[row][col], M[col][col]);
+      const entry = M[row][col], divisor = M[col][col];
+      const factor = quotient(entry, divisor);
       if (factor === 0) continue;
       M[row][col] = 0;
       for (let k = col + 1; k <= n; k++) {
         M[row][k] = checked(M[row][k] - product(factor, M[col][k]));
       }
-      steps.push({ type: "eliminate", row, col, factor });
+      record({ type: "eliminate", row, col, entry, divisor, factor });
     }
   }
   steps.push({ type: "triangular", matrix: M });
@@ -151,6 +159,7 @@ function normalize(points) {
   const mean = points.reduce((sum, p) => sum + distance(p, [x, y]), 0) / 4;
   const s = Math.SQRT2 / mean;
   return {
+    center: [x, y],
     T: [[s, 0, -s * x], [0, s, -s * y], [0, 0, 1]],
     inverse: [[1 / s, 0, x], [0, 1 / s, y], [0, 0, 1]],
     points: points.map(([u, v]) => [(u - x) * s, (v - y) * s])
@@ -187,7 +196,7 @@ export function getHomography(src, dst) {
     A.push([0, 0, 0, x, y, 1, -x * v, -y * v]);
     b.push(u, v);
   });
-  const h = solveGauss(A, b, steps);
+  const h = solveGauss(A, b, steps, true);
   const normalized = [h.slice(0, 3), h.slice(3, 6), [h[6], h[7], 1]];
   const H = multiply(target.inverse, multiply(normalized, source.T));
   const inverse = multiply(source.inverse, multiply(invert3x3(normalized), target.T));
@@ -197,7 +206,9 @@ export function getHomography(src, dst) {
   const inverseError = checkMapping(inverse, dst, src);
   return {
     H, inverse, determinant,
-    log: { A, b, steps, sourceT: source.T, targetT: target.T, normalized, forwardError, inverseError }
+    log: { A, b, h, steps, sourceT: source.T, targetT: target.T,
+      sourcePoints: source.points, targetPoints: target.points, center: source.center,
+      normalized, forwardError, inverseError }
   };
 }
 

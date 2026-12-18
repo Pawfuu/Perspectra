@@ -1,9 +1,9 @@
 import { distance, fromDisplay, toDisplay } from "./geometry.js";
 import { loadFile, loadSampleDocument } from "./image-processing.js";
-import { copyMath, copyText, downloadPNG, downloadText, downloadDocx } from "./export.js";
+import { copyMath, copyText, downloadMath, downloadPNG, downloadText, downloadDocx } from "./export.js";
 import { bindEditor, plainText } from "./editor.js";
 import { extractText } from "./ocr.js";
-import { byId, compact, drawInput, input, output, render, showFeedback, tabs } from "./ui.js";
+import { byId, compact, drawInput, input, output, render, renderProgress, showFeedback, tabs } from "./ui.js";
 import {
   cancelOCR, clearImage, correct, createState, currentResultGuard, finishDrag, movePin,
   replaceImage, setCorners, startDrag
@@ -250,13 +250,19 @@ async function extract() {
     return;
   }
   state.ocrMode = byId("ocrMode").value;
-  const task = extractText(state, output, refresh, () =>
+  const task = extractText(state, output, job => job ? renderProgress(state) : refresh(), () =>
     window.confirm("Replace your edits and formatting if extraction succeeds?"));
   const job = state.ocrProgress;
   await task;
   if (job && state.message && !job.controller.signal.aborted) announce(state.message);
 }
 byId("extractBtn").onclick = extract;
+window.addEventListener("pagehide", () => {
+  if (state.ocrProgress) {
+    cancelOCR(state);
+    refresh();
+  }
+});
 byId("mobileExtract").onclick = () => {
   byId("textTab").click();
   if (!state.ocrDone && !state.ocrProgress) extract();
@@ -283,6 +289,15 @@ function exportDocument(docx) {
 }
 byId("exportTextBtn").onclick = () => exportDocument(false);
 byId("exportDocxBtn").onclick = () => exportDocument(true);
+byId("downloadMathBtn").onclick = () => {
+  if (!currentResultGuard(state)()) return;
+  try {
+    downloadMath(state.result);
+    announce("Computation report download started.");
+  } catch (error) {
+    reportError(error);
+  }
+};
 byId("downloadBtn").onclick = async () => {
   const isCurrent = currentResultGuard(state);
   if (!isCurrent()) return;
@@ -291,7 +306,6 @@ byId("downloadBtn").onclick = async () => {
   try {
     await downloadPNG(output, isCurrent);
     if (isCurrent()) {
-      state.exported = true;
       announce("PNG download started.");
     }
   } catch (error) {

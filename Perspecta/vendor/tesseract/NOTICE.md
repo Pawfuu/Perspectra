@@ -1,6 +1,8 @@
 # OCR distribution
 
-Perspectra includes selected unmodified files from the npm archives for Tesseract.js 6.0.1, tesseract.js-core 6.0.0 and @tesseract.js-data/eng 1.0.0. See the [dependency table](../../../README.md#dependencies) for the file selection, sources and license links. Use the English files only for optical character recognition.
+Perspectra includes selected files from the npm archives for Tesseract.js 6.0.1, tesseract.js-core 6.0.0 and @tesseract.js-data/eng 1.0.0. See the [dependency table](../../../README.md#dependencies) for the file selection, sources and license links. Use the English files only for optical character recognition.
+
+**Local modification to tesseract.esm.min.js** (2026-12-18). In the browser worker factory, Perspectra inserted `if(t.onWorker)t.onWorker(r);` just before the native worker is returned. This optional callback exposes the handle before asynchronous initialization so cancellation, startup failures and timeouts can terminate it. The worker script, core and model are unchanged. When replacing the bundle, retain equivalent startup access and run the stalled-worker check in `tests/ocr.html`.
 
 The English package lists Balearica as author, Balearica and jeromewu as contributors, and MIT as the package license. The upstream [Tesseract project](https://github.com/tesseract-ocr/tesseract) and its [trained models](https://github.com/tesseract-ocr/tessdata_best) use the Apache License 2.0 included here. The browser bundles include the additional third-party notices in the two LICENSE.txt files.
 
