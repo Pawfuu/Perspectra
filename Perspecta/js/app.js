@@ -52,17 +52,25 @@ byId("nav").addEventListener("focusout", e => {
   if (e.relatedTarget && !e.relatedTarget.closest(".sidebar")) menu(false);
 });
 
-function navigate(view, panel = state.panel) {
+const pages = [...document.querySelectorAll(".nav-item")];
+function currentPage() {
+  return pages.find(button => button.dataset.tab === location.hash.slice(1))?.dataset.tab ?? "home";
+}
+
+/** Keep all six routes in this document so page changes retain the crop and edits. */
+function navigate(view, panel = state.panel, record = true) {
   menu(false);
+  if (record && view !== currentPage()) history.pushState(null, "", "#" + view);
   state.view = view;
   state.panel = panel;
   refresh();
   byId("main").focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
-for (const button of document.querySelectorAll(".nav-item")) {
-  button.onclick = () => navigate(button.dataset.tab);
+for (const button of document.querySelectorAll(".nav-item, [data-go]")) {
+  button.onclick = () => navigate(button.dataset.tab || button.dataset.go, button.dataset.panel);
 }
+window.addEventListener("hashchange", () => navigate(currentPage(), state.panel, false));
 byId("backStudio").onclick = () => navigate("studio");
 byId("exploreBtn").onclick = () => navigate("math-log");
 byId("editBtn").onclick = () => navigate("studio", "adjust");
@@ -97,13 +105,16 @@ async function openDocument(load) {
 }
 
 const fileInput = byId("imageUpload");
-byId("uploadTrigger").onclick = byId("chooseFile").onclick = () => {
+byId("uploadTrigger").onclick = byId("chooseFile").onclick = byId("homeUpload").onclick = () => {
   fileInput.value = "";
   fileInput.click();
 };
 fileInput.onchange = () => {
   const file = fileInput.files[0];
-  if (file) openDocument(() => loadFile(file));
+  if (file) {
+    if (state.view !== "studio") navigate("studio", "adjust");
+    openDocument(() => loadFile(file));
+  }
 };
 byId("sampleBtn").onclick = byId("mobileSample").onclick = () => {
   navigate("studio");
@@ -138,12 +149,7 @@ byId("compareBtn").onclick = () => {
   refresh();
 };
 for (const btn of document.querySelectorAll("[data-close]")) btn.onclick = () => btn.closest("dialog").close();
-byId("qualityDetails").onclick = () => {
-  const dialog = byId("qualityDialog");
-  dialog.showModal();
-  dialog.scrollTop = 0;
-};
-byId("expandBtn").onclick = () => {
+byId("expandBtn").onclick = byId("expandProof").onclick = () => {
   const zoom = byId("largeCanvas");
   zoom.width = output.width;
   zoom.height = output.height;
@@ -324,5 +330,6 @@ for (const id of ["copyMathBtn", "copyMathBtn2", "copyTextBtn"]) {
   });
 }
 
+state.view = currentPage();
 layout();
 openDocument(loadSampleDocument);

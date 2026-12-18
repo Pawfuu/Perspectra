@@ -7,7 +7,7 @@ export function createState() {
     result: null, extractedText: "", textEdited: false, ocrProgress: null,
     ocrMode: "notes", ocrReview: null, textRuns: null,
     processing: null, error: "", selectionError: "", copyFeedback: null, loadId: 0, drag: null,
-    view: "studio", panel: "adjust", grid: true, compare: false, exported: false,
+    view: "home", panel: "adjust", grid: true, compare: false, exported: false,
     ocrDone: false, ocrError: "", exporting: false, message: ""
   };
 }

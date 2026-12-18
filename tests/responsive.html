@@ -4,7 +4,7 @@
 <title>Perspectra layout and OCR checks</title>
 <h1>Layout and recognition</h1>
 <pre id="results" role="status"></pre>
-<iframe title="Studio" width="1440" height="950" src="../Perspecta/"></iframe>
+<iframe title="Studio" width="1440" height="950" src="../Perspecta/#studio"></iframe>
 <script type="module">
   const frame = document.querySelector("iframe"), w = frame.contentWindow;
   const id = name => w.document.getElementById(name);
@@ -57,13 +57,15 @@
       fits("adjust");
       if (mobile) id("qualityTab").click();
       id("qualityDetails").click();
-      const dialog = id("qualityDialog");
-      check(dialog.open && dialog.scrollWidth <= dialog.clientWidth + 1, "quality dialog fits");
+      const report = id("tab-quality");
+      check(visible(report) && !visible(id("tab-studio")) && report.scrollWidth <= report.clientWidth + 1,
+        "dedicated quality page fits");
       check(id("measurements").children.length === 6 && id("qualityScore").textContent !== "—" &&
         id("detailScore").textContent === id("qualityScore").textContent, "six measurements and shared estimate");
-      check(!/NaN|undefined/.test(dialog.textContent), "finite readings");
+      check(!/NaN|undefined/.test(report.textContent), "finite readings");
+      for (const measurement of id("measurements").children) measurement.open = true;
       fits("quality analysis");
-      dialog.querySelector("[data-close]").click();
+      id("backStudio").click();
       if (mobile) id("editBtn").click();
       const [a,b,c] = ["adjust","preview","text"].map(n => box(id(n)));
       check(a.width > 0, "adjust missing");
@@ -113,6 +115,12 @@
         matrix.scrollLeft = 20;
         check(matrix.scrollLeft > 0 && w.scrollX === 0, "matrix scrolls independently");
       }
+      for (const name of ["home","help","ocr"]) {
+        go(name);
+        fits(name);
+        check(visible(id("tab-"+name)), "visible primary page " + name);
+      }
+      check(visible(id("text")) && visible(id("proofCanvas")), "proofreading view");
       go("studio");
       if (mobile) id("editBtn").click();
       log("PASS "+width+"px layout, controls, results and math");

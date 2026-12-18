@@ -29,12 +29,22 @@
   };
   try {
     await until(() => id("downloadBtn") && !id("downloadBtn").disabled);
+    check(!id("tab-home").hidden && w.document.querySelectorAll(".nav-item").length === 6 &&
+      w.document.title.startsWith("Home"), "six pages with Home as the entry point");
+    id("tab-home").querySelector('[data-go="studio"]').click();
+    check(!id("tab-studio").hidden && w.location.hash === "#studio", "Home opens the Studio");
+    check(!w.performance.getEntriesByType("resource").some(e => e.name.includes("/vendor/tesseract/")),
+      "OCR assets are lazy");
     const input = id("inputCanvas"), output = id("outputCanvas");
     check(output.width === 377 && output.height === 285, "sample is 377 × 285");
     const png = output.toDataURL();
     const initial = id("srcCoordsText").textContent;
     const selectTab = name => w.document.querySelector('[data-tab="' + name + '"]').click();
     selectTab("math-log");
+    check(id("fullH").textContent === id("matrixHOut").textContent &&
+      id("fullInverse").textContent === id("matrixHInvOut").textContent &&
+      id("fullDet").textContent.includes("det(H) = ") && w.document.title.startsWith("Math Inspector"),
+      "Math Inspector shows both matrices and the live determinant");
     const logText = id("augMatrixOut").textContent;
     check(!id("tab-math-log").hidden && logText.includes("Upper triangular system") &&
       logText.includes("h8 = ") && logText.includes("Maximum inverse error"), "navigation and actual row log");
@@ -46,6 +56,13 @@
     await until(() => id("copyMathBtn2").textContent === "Copied!");
     check(copied === logText, "copy handler sends the full computation to a test clipboard");
     selectTab("studio");
+    id("qualityDetails").click();
+    check(!id("tab-quality").hidden && id("measurements").children.length === 6 &&
+      id("recommendations").children.length && id("proofCanvas").toDataURL() === png,
+      "detailed analysis shows the clean sample and measured diagnostics");
+    w.history.back();
+    await until(() => !id("tab-studio").hidden);
+    check(output.toDataURL() === png, "browser Back retains the same crop");
     const copyButton = id("copyMathBtn"), copyLabel = copyButton.textContent;
     w.navigator.clipboard.writeText = async () => { throw Error("test rejection"); };
     copyButton.click();
@@ -169,7 +186,8 @@
     check(input.width === 620 && output.width === 1663 && output.height === 1248 &&
       id("qualityScore").textContent === "—", "4032 × 3024 white file uses working crop resolution and is unrated");
     check(id("qualityLabel").textContent === "Unrated" && id("selectionStats").textContent.includes("2309 × 1732") &&
-      id("measurements").textContent.includes("255 / 255") && !id("measurements").querySelector("h4 span"),
+      id("measurements").textContent.includes("255 / 255") &&
+      id("measurements").querySelectorAll("summary .neutral").length === 6 && id("detailScore").textContent === "—",
       "blank page reports raw readings and source limits without ratings");
     log(id("outSizeText").textContent);
     const blob = await new Promise(r => output.toBlob(r));
@@ -202,6 +220,11 @@
     check(!id("errorBox").hidden && id("downloadBtn").disabled && id("copyMathBtn").disabled &&
       id("qWarp").textContent !== "Successful" && id("qualityScore").textContent === "—",
       "collapsed striped crop has no score, success or export");
+    id("qualityDetails").click();
+    check(!id("tab-quality").hidden && id("detailScore").textContent === "—" &&
+      id("selectionStatus").textContent === "Invalid selection" && id("qualityMeasurements").hidden &&
+      id("proofCanvas").hidden, "invalid geometry is separate from image measurements");
+    id("backStudio").click();
     id("sampleBtn").click();
     await until(() => !id("downloadBtn").disabled);
     check(output.toDataURL() === png, "reload sample exactly");

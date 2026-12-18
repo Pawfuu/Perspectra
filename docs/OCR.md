@@ -10,6 +10,16 @@ The bundled Tesseract.js 6.0.1, core 6.0.0 and English LSTM model were retained.
 
 The original job identity, load ID, result reference and rectification revision checks already rejected stale responses. The new implementation keeps them and commits text and review metadata together. A superseded load aborts OCR. A worker that finishes initializing late terminates. Cancellation, timeout, a failed retry or an empty result leaves the previous document available. A cancelled pin drag also restores formatting and review data.
 
+## Browser workflow
+
+Document Studio and OCR Editor share one editable document. Opening either page leaves Tesseract unloaded until extraction. The side-by-side view has a smaller display copy for proofreading. Recognition uses the clean committed correction or the higher-detail crop described below. Neither the preview nor the reference canvas supplies recognition pixels.
+
+The OCR module dynamically imports the local Tesseract.js 6.0.1 bundle. It checks the English model with a same-origin HEAD request before worker startup. Hosts returning 405 or 501 fall back to the worker’s GET. Failed imports use a fresh URL on retry. Model data, the worker and WebAssembly come from the static host. Processing runs on the device. No image is sent to an OCR service. Perspective correction and math run independently.
+
+Startup is indeterminate. During recognition, the progress bar follows the worker’s reported fraction for the current pass. An optional second pass has its own label and progress. Navigation preserves a running job. Duplicate requests are ignored. Cancellation or replacement stops publication immediately, and the worker is terminated when accessible. A failure leaves the previous text and PNG available. Restore missing files or connectivity and choose **Retry OCR** or **Re-extract**.
+
+The English model is intended for print. Handwriting, complex layouts, tables, mathematical notation and small, blurred or shadowed text need careful review. Confidence expresses the engine’s certainty about recognized content. It does not verify transcription accuracy or completeness, and it is not recalculated after manual edits. Layout recovery uses positions and spacing without guessing missing words. DOCX preserves editable paragraphs and basic styles. Its page layout can differ from the photograph.
+
 ## Experiments and implementation
 
 The trial used generated pages and the existing sample with local browser workers. Counts below are whitespace-normalized character edits. Native-size PSM 6 on the shadow fixture gave 130 edits at **95/100 confidence**. The worker recognized only the well-lit ends of lines. Confidence cannot measure omitted regions.
@@ -59,7 +69,7 @@ Normalized CER improved on four pages and held steady on four. No page worsened 
 
 ## Regression checks
 
-- Node.js 24.18.0 passed all 38 tests, including the original 32. New checks cover document order, missing receipt fields, retry selection, lighting detection, DOCX structure and CER.
+- Node.js 24.18.0 passed all 43 tests, including the original 32. New checks cover document order, missing receipt fields, retry selection, lighting detection, DOCX structure and CER.
 - [Browser regressions](../tests/browser.html) and [responsive checks](../tests/responsive.html) reached DONE. Tests cover the existing image transformations, PNG, loading, cancellation, blank page, clipboard, UTF-8 TXT and nine viewport widths.
-- The OCR suite reached DONE with unchanged input pixels, a full-detail source crop, comparison mode, repeat extraction, formatted manual changes, a declined retry, a deliberately missing worker script, successful recovery, and an upload during recognition. The populated editor fit at 320, 390, 861, 1280 and 1440 CSS pixels.
+- The OCR suite reached DONE with unchanged input pixels, a full-detail source crop, comparison mode, repeat extraction, formatted manual changes, formatted edits retained across pages, a declined retry, a simulated HTTP 503 for the English model, a deliberately missing worker script, successful recovery, and an upload during recognition. The populated editor fit at 320, 390, 861, 1280 and 1440 CSS pixels.
 - The tests intercepted downloads and clipboard writes. The DOCX blob contained escaped Unicode text, formatting and tabs. A separate ZIP integrity check and Python `python-docx` read, edit, save and reopen test passed. Rendering in desktop Word, physical mobile devices, other browser engines and OS clipboard permission prompts were not tested. Browser support for native formatting commands can vary.

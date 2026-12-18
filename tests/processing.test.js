@@ -257,6 +257,8 @@ test("aborted OCR progress, errors and completions belong only to the original c
   });
   const start = () => extractText(s, null, () => {}, () => true, run);
   const first = start();
+  await start();
+  assert.equal(jobs.length, 1, "a duplicate extraction cannot launch a second worker");
   jobs[0].progress(0.4);
   assert.equal(s.ocrProgress.fraction, 0.4);
   cancelOCR(s);

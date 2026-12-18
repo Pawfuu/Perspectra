@@ -5,7 +5,7 @@
 <h1>OCR comparison and editor checks</h1>
 <details><summary>View rectified inputs and reference transcriptions</summary><div id="inputs"></div></details>
 <pre id="results" role="status"></pre>
-<iframe title="Studio" src="../Perspecta/" width="1280" height="960"></iframe>
+<iframe title="Studio" src="../Perspecta/#studio" width="1280" height="960"></iframe>
 <script type="module">
 import engine from "../Perspecta/vendor/tesseract/tesseract.esm.min.js";
 import { extractText } from "../Perspecta/js/ocr.js";
@@ -60,8 +60,12 @@ async function compare() {
     document.querySelector("#inputs").append(c, reference);
     const before = await baseline(c);
     const state = { result: {}, ocrMode };
-    await extractText(state, c, () => {}, () => true);
+    const progress = [];
+    await extractText(state, c, () => {
+      if (state.ocrProgress?.fraction != null) progress.push(state.ocrProgress.fraction);
+    }, () => true);
     check(state.ocrDone && original === c.toDataURL(), name + " recognized without modifying pixels " + (state.ocrError || ""));
+    check(progress.every(f => f >= 0 && f <= 1) && progress.includes(1), name + " reports recognition progress through completion");
     const after = state.extractedText;
     log("CER " + score(flat(ref),flat(before)) + " → " + score(flat(ref),flat(after)) +
       "   exact " + score(ref,before) + " → " + score(ref,after));
@@ -94,7 +98,13 @@ async function studio() {
     await until(() => id("progress").hidden);
   };
   click("compareBtn");
-  await run();
+  click("openEditor");
+  check(!id("tab-ocr").hidden && id("proofCanvas").toDataURL() === id("outputCanvas").toDataURL(),
+    "dedicated OCR page uses the corrected result while Studio is in compare mode");
+  const pending = run();
+  click("backStudio");
+  check(!id("progress").hidden, "switching pages keeps the active job");
+  await pending;
   const first = editor.value;
   check(/Linear Algebra/i.test(first) && /confidence/.test(id("ocrReview").textContent), "clean OCR while comparing");
   for (const width of [320, 390, 861, 1280, 1440]) {
@@ -118,6 +128,11 @@ async function studio() {
   doc.execCommand("selectAll");
   for (const button of doc.querySelectorAll("[data-format]")) button.click();
   check(editor.value === value && editor.querySelector("b,strong"), "formatting preserves plain text");
+  click("openEditor");
+  click("proofCheck");
+  doc.querySelector('[data-tab="ocr"]').click();
+  check(!id("tab-ocr").hidden && editor.value === value && editor.querySelector("b,strong"),
+    "switching between analysis and proofreading retains formatted edits");
   let saved;
   w.HTMLAnchorElement.prototype.click = function() { saved = this; };
   click("exportDocxBtn");
@@ -133,6 +148,13 @@ async function studio() {
   await run();
   check(editor.value === value && editor.querySelector("b,strong"), "declined replacement keeps formatting");
   w.confirm = () => true;
+  const fetchResource = w.fetch;
+  w.fetch = (url, options) => String(url).endsWith("eng.traineddata.gz") ?
+    Promise.resolve(new w.Response("",{status:503})) : fetchResource(url, options);
+  await run();
+  w.fetch = fetchResource;
+  check(id("errorBox").textContent.includes("English OCR model") && editor.value === value &&
+    !id("downloadBtn").disabled && !id("extractBtn").disabled, "missing model leaves the workspace usable");
   const Worker = w.Worker;
   w.Worker = class extends Worker {
     constructor() { super("/tests/missing-ocr-worker.js"); }

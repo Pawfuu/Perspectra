@@ -140,23 +140,54 @@ function workflow(state) {
   return exported || ocrDone ? 4 : 3;
 }
 
+const introductions = {
+  "math-log": "Inspect the transformation for your selected corners.",
+  quality: "Review the measured image conditions and the estimated readability.",
+  ocr: "Compare the corrected page with your editable English text.",
+  help: "Learn how to correct, inspect and transcribe a page."
+};
+
+/** Move the same editor between Studio and the focused proofreading view.
+ * No second state, duplicate OCR worker or HTML copy is needed. */
+function arrangeWorkspace(view) {
+  const editorPage = view === "ocr";
+  const host = byId(editorPage ? "ocrWorkspace" : "studioWorkspace");
+  if (byId("text").parentElement !== host) host.append(byId("text"));
+  const proofHost = byId(view === "quality" ? "qualityProof" : "ocrWorkspace");
+  if (byId("proof").parentElement !== proofHost) proofHost.prepend(byId("proof"));
+  byId("proofCheck").hidden = !editorPage;
+  byId("editorTitle").textContent = editorPage ? "Editable text" : "OCR editor";
+  byId("openEditor").hidden = editorPage;
+}
+
 export function showView(state) {
   const { view, panel, processing, image, result } = state;
   const studio = view === "studio";
+  let title;
   for (const btn of document.querySelectorAll(".nav-item")) {
     const selected = view === btn.dataset.tab;
     btn.classList.toggle("active", selected);
-    if (selected) btn.setAttribute("aria-current", "page");
-    else btn.removeAttribute("aria-current");
+    if (selected) {
+      btn.setAttribute("aria-current", "page");
+      title = btn.textContent.trim();
+    } else btn.removeAttribute("aria-current");
     byId("tab-" + btn.dataset.tab).hidden = !selected;
   }
+  if (document.body.dataset.view !== view) {
+    document.body.dataset.view = view;
+    arrangeWorkspace(view);
+  }
+  document.querySelector(".page-head").hidden = view === "home";
+  const name = byId("documentName");
+  name.hidden = view === "home" || view === "help" || !image || !!processing;
+  name.textContent = image?.original?.name || "MATH 018 sample";
   byId("studioActions").hidden = !studio;
   byId("backStudio").hidden = studio;
   document.body.dataset.panel = panel;
   const adjusting = panel === "adjust";
   const step = workflow(state);
   const mobile = compact.matches;
-  const heading = !studio ? "Math Explorer" : !mobile || !image ? "Document Studio" :
+  const heading = !studio || !mobile || !image ? title :
     adjusting ? "Adjust corners" : "Document results";
   byId("heading").textContent = heading;
   document.title = heading + " · Perspectra";
@@ -164,7 +195,7 @@ export function showView(state) {
     processing === "rectifying" ? "Rectifying document" : !image ? "Add a photo to begin" : adjusting ? "Align all four pins" :
     step === 4 ? "Review and export" : "Extract and review";
   const mobileStep = adjusting && image && !processing ? 1 : step;
-  byId("subtitle").textContent = !studio ? "Explore the math behind your document." :
+  byId("subtitle").textContent = !studio ? introductions[view] ?? "" :
     mobile ? "Step " + (mobileStep + 1) + " of 5 · " + instruction : "Capture. Rectify. Extract. Learn.";
   steps.forEach((item, i) => {
     const at = mobile ? mobileStep : step;
@@ -180,7 +211,7 @@ export function showView(state) {
     const selected = panel === id;
     tab.tabIndex = selected ? 0 : -1;
     tab.setAttribute("aria-selected", String(selected));
-    if (mobile) {
+    if (mobile && studio) {
       byId(id).setAttribute("role", "tabpanel");
       byId(id).setAttribute("aria-labelledby", tab.id);
     } else {
@@ -232,7 +263,7 @@ function paintResult(result, image) {
   if (!result) {
     output.getContext("2d").clearRect(0, 0, output.width, output.height);
     basisCtx.clearRect(0, 0, basisCanvas.width, basisCanvas.height);
-    for (const id of ["outSizeText","matrixHOut","matrixHInvOut","detBadge","augMatrixOut","forwardError"]) {
+    for (const id of ["outSizeText","matrixHOut","matrixHInvOut","detBadge","augMatrixOut","forwardError","fullH","fullInverse","fullDet"]) {
       byId(id).textContent = "—";
     }
     return;
@@ -246,10 +277,35 @@ function paintResult(result, image) {
   byId("outSizeText").textContent = pixels.width + " × " + pixels.height + " px";
   byId("matrixHOut").textContent = previewMatrix(H);
   byId("matrixHInvOut").textContent = previewMatrix(inverse);
+  byId("fullH").textContent = previewMatrix(H);
+  byId("fullInverse").textContent = previewMatrix(inverse);
+  byId("fullDet").textContent = "det(H) = " + determinant;
   byId("augMatrixOut").textContent = mathSummary(result);
   byId("detBadge").textContent = "det(H) = " + Number(determinant.toPrecision(7));
   byId("forwardError").textContent = log.forwardError.toExponential(2) + " px";
   drawBasisDiagram(result);
+}
+
+let proofResult;
+/** This smaller reference is for display only. OCR and exports use output. */
+function renderProof(state, valid) {
+  const canvas = byId("proofCanvas");
+  const result = valid ? state.result : null;
+  byId("expandProof").disabled = !valid;
+  canvas.hidden = !valid;
+  byId("proofEmpty").hidden = valid;
+  byId("proofSize").textContent = valid ? output.width + " × " + output.height + " px" : "";
+  if (!valid) {
+    if (proofResult) canvas.width = 0;
+    proofResult = null;
+    return;
+  }
+  if (proofResult === result || !["quality","ocr"].includes(state.view)) return;
+  const scale = Math.min(1, 1500 / Math.max(output.width, output.height));
+  canvas.width = Math.round(output.width*scale);
+  canvas.height = Math.round(output.height*scale);
+  canvas.getContext("2d").drawImage(output,0,0,canvas.width,canvas.height);
+  proofResult = result;
 }
 
 function renderEditor(state, valid) {
@@ -265,27 +321,31 @@ function renderEditor(state, valid) {
   const note = byId("ocrReview");
   note.hidden = !editing;
   if (editing && review) {
-    const warning = review.uncertain > 0 || review.confidence < 85;
+    const hasConfidence = Number.isFinite(review.confidence);
+    const warning = review.uncertain > 0 || (hasConfidence && review.confidence < 85);
     note.classList.toggle("warning", warning);
     const details = review.uncertain ? "Check " + review.uncertain + " uncertain " +
       (review.uncertain === 1 ? "word" : "words") + " (" + review.examples.join(", ") + "). " :
       warning ? "Low recognition confidence. " : "";
-    const message = "OCR confidence " + review.confidence + "/100. " + details +
-      "Verify numbers, formulas and spacing.";
+    const confidence = hasConfidence ?
+      "OCR confidence " + review.confidence + "/100 reflects the engine’s certainty about recognized words. It can miss lines. " :
+      "OCR confidence unavailable. ";
+    const message = confidence + details + "Verify numbers, formulas and spacing.";
     if (note.textContent !== message) note.textContent = message;
   }
   byId("ocrEmpty").hidden = editing;
-  byId("ocrTitle").textContent = job ? (job.fraction === null ? "Loading OCR…" : "Recognizing text…") :
+  byId("ocrTitle").textContent = job ? (job.fraction === null ? "Loading OCR…" :
+    job.retrying ? "Checking a second pass…" : "Recognizing text…") :
     ocrError ? "Couldn’t extract text" : "Turn images into text";
   byId("ocrHelp").textContent = job ? (job.fraction === null ? "Preparing English recognition…" :
-    Math.round(job.fraction * 100) + "% recognized") :
+    Math.round(job.fraction * 100) + "% of this pass") :
     ocrError || (valid ? "Choose a layout for English text. Use Receipt / table to keep prices with items." :
       "Rectify a page to enable English text extraction.");
   const progress = byId("progress");
   progress.hidden = !job;
   if (job?.fraction != null) progress.value = job.fraction;
   else progress.removeAttribute("value");
-  byId("privacy").hidden = editing;
+  byId("privacy").hidden = editing || state.view !== "ocr";
   byId("wordCount").hidden = !editing;
   byId("wordCount").textContent = (extractedText.match(/\S+/g)?.length ?? 0) + " words";
   for (const id of ["copyTextBtn","exportTextBtn","exportDocxBtn"]) {
@@ -329,6 +389,7 @@ export function render(state) {
     processing ? "Loading image…" : image ? "Adjust the four corners to see a result." : "Rectify a page to preview it here.";
   renderQuality(valid ? result.quality : null, processing || drag?.previous ? "" : state.selectionError);
   paintResult(valid ? result : null, image);
+  renderProof(state, valid);
   if (valid) byId("outSizeText").textContent = compare ? "Original image" : output.width + " × " + output.height + " px";
   renderEditor(state, valid);
   showFeedback(state);
