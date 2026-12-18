@@ -1,0 +1,9 @@
+{
+  "name": "perspectra",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test \"tests/*.test.js\"",
+    "build": "node -e \"const fs = require('node:fs'); for (const file of ['index.html', 'style.css', 'js', 'vendor']) fs.cpSync(file, 'dist/' + file, { recursive: true })\""
+  }
+}
