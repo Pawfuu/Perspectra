@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#17152d">
+  <title>Home · Perspectra</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-panel="adjust">
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="i-logo" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M4 12Q12 2 20 12Q12 22 4 12Z"/><circle cx="12" cy="12" r="2"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 10 12 3 21 10V21H15V14H9V21H3Z"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2c-1 1-2 1-2 3m0 3h.01"/></symbol>
+    <symbol id="i-studio" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M10 9v12"/></symbol>
+    <symbol id="i-math" viewBox="0 0 24 24"><path d="M6 3H3v18h3M18 3h3v18h-3M9 8h1m4 0h1M9 12h1m4 0h1m-6 4h1m4 0h1"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M3 14v5a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-5"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></symbol>
+    <symbol id="i-file" viewBox="0 0 24 24"><path d="M6 2h8l5 5v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm7 0v6h6M8 12h7m-7 4h6"/></symbol>
+    <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 19 5-5 3 3 5-6 4 4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+    <symbol id="i-rectify" viewBox="0 0 24 24"><path d="M3 8V4a1 1 0 0 1 1-1h4m8 0h4a1 1 0 0 1 1 1v4m0 8v4a1 1 0 0 1-1 1h-4m-8 0H4a1 1 0 0 1-1-1v-4M8 9l8-2 1 10-10-1Z"/></symbol>
+    <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3m8 0h3a2 2 0 0 1 2 2v3m0 8v3a2 2 0 0 1-2 2h-3m-8 0H5a2 2 0 0 1-2-2v-3M7 8h10M7 12h10M7 16h6"/></symbol>
+    <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V4h16v3m-8-3v16m-4 0h8"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 1v4m0 14v4M1 12h4m14 0h4"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24"><path d="M12 2v20M8 5H5q-2 0-2 2v10q0 2 2 2h3m8 0h3q2 0 2-2V7q0-2-2-2h-3"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4q0-2-2-2H4Q2 2 2 4v10q0 2 2 2h1"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><rect x="3" y="12" width="4" height="8" rx="1"/><rect x="10" y="4" width="4" height="16" rx="1"/><rect x="17" y="8" width="4" height="12" rx="1"/></symbol>
+    <symbol id="i-light" viewBox="0 0 24 24"><path d="M9 17c0-4-4-4-4-9a7 7 0 0 1 14 0c0 5-4 5-4 9ZM10 21h4"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 1 1 8 0v3m-4 4v3"/></symbol>
+  </svg>
+  <a class="skip" href="#main">Skip to workspace</a>
+  <aside class="sidebar">
+    <div class="brand"><span><svg class="icon" aria-hidden="true"><use href="#i-logo"/></svg></span>Perspectra</div>
+    <button class="mobile square" id="menu" aria-label="Navigation" aria-expanded="false" aria-controls="nav"><svg class="icon" aria-hidden="true"><use href="#i-menu"/></svg></button>
+    <nav id="nav" aria-label="Workspace">
+      <button class="nav-item" data-tab="home"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>Home</button>
+      <button class="nav-item" data-tab="studio"><svg class="icon" aria-hidden="true"><use href="#i-studio"/></svg>Document Studio</button>
+      <button class="nav-item" data-tab="math-log"><svg class="icon" aria-hidden="true"><use href="#i-math"/></svg>Math Explorer</button>
+      <button class="nav-item" data-tab="quality"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Quality Analyzer</button>
+      <button class="nav-item" data-tab="ocr"><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg>OCR Editor</button>
+      <button class="nav-item" data-tab="help"><svg class="icon" aria-hidden="true"><use href="#i-help"/></svg>Help</button>
+      <button class="mobile" id="mobileSample"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Load sample</button>
+    </nav>
+    <footer>
+      <svg class="mesh" viewBox="0 0 240 174" aria-hidden="true">
+        <defs>
+          <linearGradient id="wire" x2="0" y2="1">
+            <stop stop-color="#A78BFA"/><stop offset="1" stop-color="#6545DF" stop-opacity="0"/>
+          </linearGradient>
+        </defs>
+        <g fill="none" stroke="url(#wire)" stroke-width=".85">
+          <path d="M-8 56 C95 -32 132 174 250 24"/>
+          <path d="M-8 62 C95 -17 132 167 250 36"/>
+          <path d="M-8 68 C95 -2 132 160 250 48"/>
+          <path d="M-8 74 C95 13 132 153 250 60"/>
+          <path d="M-8 80 C95 28 132 146 250 72"/>
+          <path d="M-8 86 C95 43 132 139 250 84"/>
+          <path d="M-8 92 C95 58 132 132 250 96"/>
+          <path d="M-8 98 C95 73 132 125 250 108"/>
+          <path d="M-8 104 C95 88 132 118 250 120"/>
+          <path d="M-8 110 C95 103 132 111 250 132"/>
+          <path d="M-8 116 C95 118 132 104 250 144"/>
+          <path d="M-8 122 C95 133 132 97 250 156"/>
+          <path d="M-8 128 C95 148 132 90 250 168"/>
+        </g>
+        <path d="M-8 56 C95 -32 132 174 250 24" fill="none" stroke="#a78bfa"/>
+        <g fill="#d8c6ff"><circle cx="43" cy="32" r="3"/><circle cx="171" cy="76" r="3"/></g>
+      </svg>
+      <strong>See beyond the page.</strong>
+    </footer>
+  </aside>
+
+  <main id="main" tabindex="-1">
+    <header class="page-head" hidden>
+      <div><h1 id="heading">Document Studio</h1><p id="subtitle">Capture. Rectify. Extract. Learn.</p></div>
+      <div class="actions" id="studioActions">
+        <button class="btn outline desktop" id="sampleBtn"><svg class="icon" aria-hidden="true"><use href="#i-file"/></svg>Load sample</button>
+        <button class="btn primary" id="uploadTrigger"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Upload<span class="desktop"> photo</span></button>
+        <input type="file" id="imageUpload" accept="image/*" hidden>
+      </div>
+      <button class="btn outline" id="backStudio" hidden><svg class="icon" aria-hidden="true"><use href="#i-studio"/></svg>Studio</button>
+    </header>
+    <div id="errorBox" role="alert" hidden></div>
+    <div id="notice" role="status" class="sr"></div>
+    <p id="documentName" hidden></p>
+    <div id="tab-home">
+      <section class="welcome">
+        <div>
+          <p class="eyebrow">Perspectra &nbsp; / &nbsp; Document workspace</p>
+          <h1>From a photo to an <em>editable page.</em></h1>
+          <p>Align the corners, check the scan and extract English text. See the linear algebra behind each correction.</p>
+          <div class="actions">
+            <button class="btn primary" data-go="studio">Open Document Studio<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <button class="btn outline" id="homeUpload"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg>Upload photo</button>
+          </div>
+          <small><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Images and recognition stay on this device.</small>
+        </div>
+        <svg class="home-art" viewBox="0 0 500 360" fill="none" aria-hidden="true">
+          <defs>
+            <pattern id="homeGrid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M0 24V0H24" stroke="#b6a5f0" stroke-width="1.4"/></pattern>
+            <linearGradient id="pageFill" x2=".2" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f4f0ff"/></linearGradient>
+          </defs>
+          <path d="M16 94 280 16 246 286 78 342Z" fill="#ddd4ff"/>
+          <path d="M16 94 280 16 246 286 78 342Z" fill="url(#homeGrid)" stroke="#8465eb" stroke-width="2"/>
+          <g fill="white" stroke="#6948df" stroke-width="4">
+            <circle cx="16" cy="94" r="7"/><circle cx="280" cy="16" r="7"/><circle cx="246" cy="286" r="7"/><circle cx="78" cy="342" r="7"/>
+          </g>
+          <path d="M16 94 210 42 M78 342 210 317 M280 16 430 42 M246 286 430 317" stroke="#9077de" stroke-dasharray="5 5" stroke-width="1.6"/>
+          <rect x="222" y="56" width="220" height="275" rx="10" fill="#4935b7" opacity=".12"/>
+          <rect x="210" y="42" width="220" height="275" rx="10" fill="url(#pageFill)" stroke="#a497e0" stroke-width="1.5"/>
+          <rect x="236" y="70" width="88" height="12" rx="4" fill="#684ada"/>
+          <path d="M239 104H400 M239 118H366 M239 132H389 M239 251H402 M239 265H365 M239 279H390" stroke="#ccc4ec" stroke-width="6" stroke-linecap="round"/>
+          <rect x="234" y="154" width="172" height="76" rx="6" fill="#ece7ff"/>
+          <g fill="#39287a" font-size="21" font-family="Georgia,serif" font-style="italic">
+            <text x="249" y="198">H =</text>
+            <text x="301" y="178">a</text><text x="332" y="178">b</text><text x="364" y="178">c</text>
+            <text x="301" y="198">d</text><text x="332" y="198">e</text><text x="364" y="198">f</text>
+            <text x="301" y="217">g</text><text x="332" y="217">h</text><text x="364" y="217">i</text>
+          </g>
+          <path d="M298 163H292V221H298 M378 163H384V221H378" stroke="#6948df" stroke-width="2"/>
+          <g stroke="white" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="131" cy="190" r="33" fill="#6545df"/><path d="M116 190H146 M133 177 146 190 133 203"/>
+          </g>
+        </svg>
+      </section>
+      <div class="home-heading">
+        <h2>Explore your document</h2>
+        <button class="link" data-go="help">How it works<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+      </div>
+      <div class="home-tools">
+        <button class="card" data-go="math-log"><svg class="icon" aria-hidden="true"><use href="#i-math"/></svg><strong>Math Explorer</strong><span>Follow the matrices and row operations for your four corners.</span></button>
+        <button class="card" data-go="quality"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><strong>Quality Analyzer</strong><span>Check six image measurements and see what to improve.</span></button>
+        <button class="card" data-go="ocr"><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg><strong>OCR Editor</strong><span>Review the scan beside editable text. Export TXT or DOCX.</span></button>
+      </div>
+    </div>
+    <div id="tab-studio" hidden>
+      <ol class="steps" aria-label="Document workflow">
+        <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>1</span></span><span>Upload</span></li>
+        <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>2</span></span><span>Adjust corners</span></li>
+        <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>3</span></span><span>Rectify</span></li>
+        <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>4</span></span><span id="extractStep">Extract text</span></li>
+        <li class="step"><span class="step-dot"><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><span>5</span></span><span>Export text</span></li>
+      </ol>
+      <div class="mobile results-nav">
+        <div role="tablist" aria-label="Document results">
+          <button role="tab" id="previewTab" aria-controls="preview">Preview</button>
+          <button role="tab" id="textTab" aria-controls="text">Text</button>
+          <button role="tab" id="qualityTab" aria-controls="quality">Quality</button>
+        </div>
+      </div>
+      <div class="workspace" id="studioWorkspace">
+        <section class="card panel" id="adjust">
+          <div class="card-head">
+            <h2><svg class="icon" aria-hidden="true"><use href="#i-image"/></svg>Original document</h2>
+            <button class="square" id="clearBtn" title="Remove document" aria-label="Remove document" disabled><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+          </div>
+          <div class="stage input-stage">
+            <canvas id="inputCanvas" aria-label="Drag the four pins around the document. Use Coordinates for keyboard adjustment." hidden></canvas>
+            <div class="empty" id="inputEmpty"><svg class="icon" aria-hidden="true"><use href="#i-upload"/></svg><strong id="emptyTitle">Add a document</strong><button class="btn outline" id="chooseFile">Choose image</button></div>
+          </div>
+          <div class="tools">
+            <button id="resetBtn" disabled><svg class="icon" aria-hidden="true"><use href="#i-reset"/></svg>Reset</button>
+            <button id="coordinatesBtn" aria-haspopup="dialog" disabled><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>Coordinates</button>
+            <label class="switch"><input type="checkbox" id="gridToggle" checked disabled>Grid</label>
+          </div>
+          <button id="rectifyBtn" class="btn primary" disabled><svg class="icon" aria-hidden="true"><use href="#i-rectify"/></svg><span>Rectify document</span></button>
+        </section>
+
+        <section class="card panel" id="preview">
+          <div class="card-head">
+            <h2><svg class="icon" aria-hidden="true"><use href="#i-rectify"/></svg>Rectified result</h2>
+            <button class="square" id="expandBtn" aria-label="Enlarge rectified result" title="Enlarge result" aria-haspopup="dialog" disabled><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+          </div>
+          <div class="stage">
+            <canvas id="outputCanvas" aria-label="Corrected document" hidden></canvas>
+            <canvas id="beforeCanvas" aria-label="Original document without pins" hidden></canvas>
+            <div class="empty" id="outputEmpty"><svg class="icon" aria-hidden="true"><use href="#i-rectify"/></svg><span>Rectify a page to preview it here.</span></div>
+          </div>
+          <div class="tools">
+            <span id="outSizeText">—</span>
+            <button id="compareBtn" aria-pressed="false" disabled><svg class="icon" aria-hidden="true"><use href="#i-compare"/></svg><span>Compare</span></button>
+          </div>
+          <button id="downloadBtn" class="btn soft" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Download PNG</button>
+          <button id="mobileExtract" class="btn primary mobile" disabled><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg><span>Extract text</span></button>
+        </section>
+
+        <section class="card panel" id="text">
+          <div class="card-head">
+            <h2><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg><span id="editorTitle">OCR editor</span></h2>
+            <select id="ocrMode" aria-label="Page layout for next extraction" title="Page layout for next extraction">
+              <option value="notes">Printed notes</option>
+              <option value="column">Single column</option>
+              <option value="receipt">Receipt / table</option>
+              <option value="sparse">Sparse text</option>
+            </select>
+          </div>
+          <div class="stage ocr-stage">
+            <div class="empty" id="ocrEmpty">
+              <svg class="paper" viewBox="0 0 152 108" fill="none" aria-hidden="true">
+                <circle cx="76" cy="54" r="52" fill="#eeebff"/>
+                <g stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="53" y="20" width="55" height="72" rx="6" fill="#dcd5ff" stroke="#b7a9fa" transform="rotate(12 80 56)"/>
+                  <path d="M54 16h35l14 14v54q0 6-6 6H54q-6 0-6-6V22q0-6 6-6Z" stroke="#8466f4" stroke-width="2" fill="white"/>
+                  <path d="M89 16v14h14" fill="#e5deff" stroke="#8466f4" stroke-width="2"/>
+                  <path d="M60 34h16m-16 9h30M60 65h30m-30 9h19" stroke="#a69ae4" stroke-width="3"/>
+                  <path d="M37 54h77" stroke="#8B5CF6" stroke-width="10" opacity=".2"/>
+                  <path d="M34 54h83" stroke="#6545DF" stroke-width="3"/>
+                  <path d="M27 29h8m-4-4v8m87 41h10m-5-5v10" stroke="#9575f6" stroke-width="2.5"/>
+                </g>
+              </svg>
+              <strong id="ocrTitle">Turn images into text</strong>
+              <p id="ocrHelp">Extract text from your corrected page to edit, copy or export.</p>
+              <progress id="progress" aria-label="Recognition progress" hidden></progress>
+            </div>
+            <div id="editor" role="textbox" aria-multiline="true" aria-label="Extracted text" aria-describedby="ocrReview" contenteditable="true" hidden></div>
+          </div>
+          <p id="ocrReview" role="status" hidden></p>
+          <div class="tools">
+            <button class="link" data-go="ocr" id="openEditor">Open OCR Editor<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <span id="privacy"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg>Processed on this device</span>
+            <div id="formatTools" role="group" aria-label="Text formatting" hidden>
+              <button data-format="bold" aria-label="Bold" title="Bold" aria-pressed="false"><b>B</b></button>
+              <button data-format="italic" aria-label="Italic" title="Italic" aria-pressed="false"><i>I</i></button>
+              <button data-format="underline" aria-label="Underline" title="Underline" aria-pressed="false"><u>U</u></button>
+            </div>
+            <span id="wordCount" hidden></span>
+            <button id="copyTextBtn" hidden disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy text</span></button>
+          </div>
+          <div class="actions">
+            <button id="extractBtn" class="btn primary" disabled><svg class="icon" aria-hidden="true"><use href="#i-scan"/></svg><span>Extract text</span></button>
+            <button id="exportTextBtn" class="btn outline" aria-label="Export TXT" hidden disabled>TXT</button>
+            <button id="exportDocxBtn" class="btn primary" aria-label="Export DOCX" hidden disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>DOCX</button>
+          </div>
+        </section>
+      </div>
+      <div class="reports">
+        <section class="card" id="quality">
+          <div class="card-head">
+            <h2><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Document quality</h2>
+            <button id="qualityDetails" class="link" data-go="quality" disabled>View detailed analysis<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          </div>
+          <div class="quality-content">
+            <div class="metrics">
+              <div class="metric" data-measure="sharpness"><span>Sharpness</span><div><span></span></div><b>—</b></div>
+              <div class="metric" data-measure="contrast"><span>Contrast</span><div><span></span></div><b>—</b></div>
+              <div class="metric" data-measure="resolution"><span>Resolution</span><div><span></span></div><b>—</b></div>
+            </div>
+            <div class="rating">
+              <div class="score-ring"><strong id="qualityScore">—</strong></div><span id="qualityLabel">Quality estimate</span>
+            </div>
+          </div>
+          <p class="tip"><svg class="icon" aria-hidden="true"><use href="#i-light"/></svg><span id="qualityTip"></span></p>
+        </section>
+        <details class="card" id="inspector" open>
+          <summary><span class="title"><svg class="icon" aria-hidden="true"><use href="#i-math"/></svg>Linear algebra inspector</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+          <div class="math-preview">
+            <div>
+              <div class="matrix-pick" role="group" aria-label="Preview matrix">
+                <button id="showH" aria-pressed="true">Homography (H)</button>
+                <button id="showInverse" aria-pressed="false">Inverse (H⁻¹)</button>
+              </div>
+              <pre tabindex="0" id="matrixHOut" aria-label="Rounded homography">—</pre>
+              <pre tabindex="0" id="matrixHInvOut" aria-label="Rounded inverse" hidden>—</pre>
+              <p id="detBadge">—</p>
+            </div>
+            <figure>
+              <canvas id="basisPreviewCanvas" width="180" height="140" aria-label="Local basis at the pin centroid. Red x direction, green y direction."></canvas>
+              <figcaption>Jacobian at pin centroid</figcaption>
+            </figure>
+          </div>
+          <div class="tools">
+            <button id="exploreBtn" class="link">Open Math Explorer<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <button id="copyMathBtn" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy math</span></button>
+          </div>
+        </details>
+      </div>
+      <button id="editBtn" class="btn outline mobile"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>Adjust corners</button>
+    </div>
+
+    <div id="tab-math-log" hidden>
+      <section class="card">
+        <div class="card-head">
+          <h2><svg class="icon" aria-hidden="true"><use href="#i-math"/></svg>Perspective transformation</h2>
+          <div class="actions">
+            <button id="copyMathBtn2" class="btn soft" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy all steps</span></button>
+            <button id="downloadMathBtn" class="btn primary" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Save report</button>
+          </div>
+        </div>
+        <p id="mathIntro">Rectify a document in the Studio to see the calculation.</p>
+        <div id="mathDetails" hidden>
+          <div class="facts"><div>Destination<span id="targetSize"></span></div><div>Matrix<span id="qInvertible"></span></div><div>Rectification<span id="qWarp"></span></div><div>Max. forward error<span id="forwardError"></span></div></div>
+          <div class="inspector-matrices">
+            <section><h3>H · Photo → page</h3><pre id="fullH" tabindex="0" aria-label="Homography"></pre>
+              <p>H projects a point from the photo onto the page. Divide the first two coordinates by the third to get pixels.</p></section>
+            <section><h3>H⁻¹ · Page → photo</h3><pre id="fullInverse" tabindex="0" aria-label="Inverse homography"></pre>
+              <p>For every output pixel, H⁻¹ locates the point to sample in the photo. Bilinear interpolation blends its neighbors.</p></section>
+          </div>
+          <p id="fullDet"></p>
+          <div class="derivation">
+            <details open>
+              <summary><span>1. Corner pairs and equations</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p id="sourceDimensions"></p>
+              <div class="table-scroll" tabindex="0"><table><thead><tr><th>Corner</th><th>Source (x, y)</th><th>Destination (u, v)</th></tr></thead><tbody id="cornerPairs"></tbody></table></div>
+              <p>Pixel centers start at (0, 0). The last column is width − 1 and the last row is height − 1. Each corner supplies two equations.</p>
+              <p>To keep the coefficients comparable, center each set of points and scale its mean distance from the origin to √2. In these normalized coordinates we can set the last entry of Hₙ to 1.</p>
+              <div class="inspector-matrices">
+                <section><h3>Source normalization Ts</h3><pre id="sourceT" tabindex="0"></pre></section>
+                <section><h3>Destination normalization Td</h3><pre id="targetT" tabindex="0"></pre></section>
+              </div>
+              <h3>Homography equations in normalized coordinates</h3>
+              <div class="table-scroll" tabindex="0"><table><thead><tr><th>Rows</th><th>Normalized (x, y)</th><th>Normalized (u, v)</th></tr></thead><tbody id="normalizedPairs"></tbody></table></div>
+              <p>Read h1 through h8 across the rows of Hₙ. Multiply by w and collect the unknowns to get the two rows below.</p>
+              <pre id="equations" tabindex="0"></pre>
+              <h3>Original 8 × 9 augmented matrix [A | b]</h3>
+              <pre id="originalSystem" tabindex="0"></pre>
+            </details>
+            <details>
+              <summary><span>2. Pivot selection and row operations</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p>Divide each row by its largest absolute coefficient, using only the eight columns left of the divider to choose the divisor. This also scales the right side.</p>
+              <pre id="scales" tabindex="0"></pre>
+              <p>In each column, choose the largest absolute entry on or below the diagonal. Swap it into place, then subtract multiples of that pivot row to clear the entries below. Each highlighted row shows the result of the current step.</p>
+              <div class="trace-controls">
+                <button id="prevFrame" class="btn outline">Previous</button>
+                <select id="traceFrame" aria-label="Elimination step"></select>
+                <button id="nextFrame" class="btn outline">Next</button>
+              </div>
+              <p id="operation" role="status"></p>
+              <pre id="intermediate" tabindex="0" aria-label="Matrix after this operation"></pre>
+            </details>
+            <details>
+              <summary><span>3. Upper triangular system and back-substitution</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p>Start with row 8. In each row, subtract the terms already solved from the right side, then divide by the diagonal entry.</p>
+              <pre id="triangular" tabindex="0"></pre>
+              <h3>Back-substitution</h3><pre id="substitution" tabindex="0"></pre>
+              <h3>Solution vector h</h3><pre id="solution" tabindex="0"></pre>
+              <h3>Normalized homography Hₙ</h3><pre id="normalized" tabindex="0"></pre>
+              <p>Restore pixel units with H = Td⁻¹ Hₙ Ts. Its nonzero determinant allows the reverse map H⁻¹ = Ts⁻¹ Hₙ⁻¹ Td.</p>
+            </details>
+            <details>
+              <summary><span>4. Numerical verification</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p>Substitute the solution into all eight equations. The residual A h − b should be close to zero, and both matrix products should approach the identity.</p>
+              <pre id="residual" tabindex="0"></pre>
+              <div class="inspector-matrices">
+                <section><h3>H H⁻¹</h3><pre id="identity" tabindex="0"></pre></section>
+                <section><h3>H⁻¹ H</h3><pre id="reverseIdentity" tabindex="0"></pre></section>
+              </div>
+              <h3>Corner mapping residuals</h3>
+              <p>Measure the distance between each projected point and its expected position in pixels. The inverse check starts at the destination corner.</p>
+              <div class="table-scroll" tabindex="0"><table><thead><tr><th>Corner</th><th>Forward error (px)</th><th>Inverse error (px)</th></tr></thead><tbody id="cornerChecks"></tbody></table></div>
+            </details>
+            <details>
+              <summary><span>5. Local directions and the Jacobian</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p>Matrix multiplication by H is linear in homogeneous coordinates. Division by w generally makes the Cartesian mapping nonlinear, so the local directions can change across the page.</p>
+              <div class="local-map">
+                <figure><canvas id="localBasis" width="180" height="140" aria-label="Jacobian columns at the source centroid"></canvas><figcaption>Right is +x and down is +y</figcaption></figure>
+                <div><p id="anchor"></p><p id="directions"></p></div>
+              </div>
+              <p>For the projected point p = (u, v), the derivative is Jᵢⱼ = (Hᵢⱼ − pᵢ H₃ⱼ) / w. Each arrow shows a column of J at the mean of the four source pins. Both use the same drawing scale.</p>
+            </details>
+            <details>
+              <summary><span>6. Full-precision computation report</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <pre id="augMatrixOut" tabindex="0" aria-label="Full computation log">—</pre>
+            </details>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div id="tab-quality" hidden>
+      <div class="quality-layout">
+        <section class="card" id="qualityReport">
+          <h2>Document quality report</h2>
+          <div class="quality-overview">
+            <div class="score-ring"><strong id="detailScore"></strong></div>
+            <div><h3 id="detailStatus"></h3><p id="detailTip"></p></div>
+          </div>
+          <div id="qualityMeasurements">
+            <h3>Image diagnostics</h3>
+            <p class="quality-note" id="ratingGuide"></p>
+            <div id="measurements"></div>
+            <section class="advice">
+              <h3><svg class="icon" aria-hidden="true"><use href="#i-light"/></svg>Suggested improvements</h3>
+              <ul id="recommendations"></ul>
+            </section>
+          </div>
+          <p class="quality-note">This estimate describes conditions for reading the image. It cannot predict OCR accuracy.</p>
+        </section>
+        <aside class="quality-side">
+          <div id="qualityProof"></div>
+          <section class="card selection-check">
+            <h3 id="selectionStatus"></h3>
+            <p id="selectionStats"></p>
+            <button class="link" data-go="studio" data-panel="adjust"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>Adjust corners</button>
+          </section>
+          <button class="btn primary" data-go="ocr">Open OCR Editor<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </aside>
+      </div>
+    </div>
+    <div id="tab-ocr" hidden>
+      <div class="proofread" id="ocrWorkspace">
+        <section class="card panel" id="proof">
+          <div class="card-head">
+            <h2><svg class="icon" aria-hidden="true"><use href="#i-rectify"/></svg>Corrected page</h2>
+            <button class="square" id="expandProof" aria-label="Enlarge corrected page" aria-haspopup="dialog" disabled><svg class="icon" aria-hidden="true"><use href="#i-expand"/></svg></button>
+          </div>
+          <div class="proof-image"><canvas id="proofCanvas" aria-label="Clean corrected page" hidden></canvas><p id="proofEmpty">Rectify a page in Document Studio.</p></div>
+          <div class="proof-info"><span id="proofSize"></span><button class="link" id="proofCheck" data-go="quality">Check quality<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></div>
+        </section>
+      </div>
+      <p class="editor-note">English recognition runs on this device. Compare the text with the image before exporting. <button class="link" data-go="help">Recognition help</button></p>
+    </div>
+    <div id="tab-help" hidden>
+      <div class="guide">
+        <section class="card">
+          <h2><svg class="icon" aria-hidden="true"><use href="#i-studio"/></svg>Correct a document</h2>
+          <ol>
+            <li>Open Document Studio to try the MATH 018 sample or upload an image. Use even light and include all four corners.</li>
+            <li>Move the pins clockwise from the top left. Use Coordinates to enter exact pixel positions. Keep the edges uncrossed and avoid narrow selections.</li>
+            <li>Release a pin to update the result. Choose Rectify document to repeat the correction and open results on a phone.</li>
+            <li>Use Compare to check the page, then download the corrected PNG or open OCR Editor.</li>
+          </ol>
+          <button class="link" data-go="studio">Open Document Studio<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </section>
+        <section class="card">
+          <h2><svg class="icon" aria-hidden="true"><use href="#i-math"/></svg>How perspective correction works</h2>
+          <p>Four corner pairs give eight equations for a 3 × 3 homography H, defined up to a common scale. For a point (x, y), compute</p>
+          <p class="equation">(a, b, w)ᵀ = H (x, y, 1)ᵀ<br>(u, v) = (a / w, b / w)</p>
+          <p>Perspectra centers and scales both point sets, solves the system using Gaussian elimination with scaled partial pivoting, then undoes the normalization. A nonzero determinant permits an inverse.</p>
+          <p>For each output pixel, H⁻¹ locates the source position. Bilinear interpolation blends the four neighboring samples. Folded paper and curved pages can remain distorted.</p>
+          <button class="link" data-go="math-log">Inspect the calculation<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </section>
+        <section class="card">
+          <h2><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Read the quality report</h2>
+          <p>The report uses the corrected pixels and the available source samples. A valid crop can still be blurry, dark or too sparse to rate. Unrated pages with valid geometry can still be exported.</p>
+          <p>Expand a diagnostic to see its measured value, limits and weight. Each scale runs from poor to good. The weakest rating reduces the weighted average. A high estimate cannot guarantee readable text.</p>
+          <button class="link" data-go="quality">View detailed analysis<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </section>
+        <section class="card">
+          <h2><svg class="icon" aria-hidden="true"><use href="#i-text"/></svg>Recognize and edit English text</h2>
+          <p>Choose Printed notes, Single column, Receipt / table or Sparse text before extracting. Confidence summarizes the engine’s certainty about recognized words. It can miss entire lines even with high confidence.</p>
+          <p>Handwriting, equations, tables, complex columns, shadows and low resolution can cause errors. Verify symbols, prices and reading order. Copy and TXT use plain text. DOCX preserves editable paragraphs and basic styling. The original layout can change.</p>
+          <p>If recognition fails, check the crop and retry. The static host must serve the local worker, WebAssembly and English model. You can continue correcting and downloading PNGs without OCR.</p>
+          <p>Export before refreshing. Images and edits are kept in this tab’s memory.</p>
+          <button class="link" data-go="ocr">Open OCR Editor<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+        </section>
+      </div>
+    </div>
+  </main>
+  <dialog id="pins" aria-labelledby="pinsTitle">
+    <form id="pinForm">
+      <div class="card-head"><h2 id="pinsTitle"><svg class="icon" aria-hidden="true"><use href="#i-pin"/></svg>Corner coordinates</h2>
+        <button type="button" class="square" data-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+      <p id="sourceSize"></p>
+      <p class="sr" id="srcCoordsText"></p>
+      <div class="pin-row"><strong>Top left</strong><label>X<input type="number" aria-label="Top left X" required min="0" step="any" inputmode="decimal"></label><label>Y<input type="number" aria-label="Top left Y" required min="0" step="any" inputmode="decimal"></label></div>
+      <div class="pin-row"><strong>Top right</strong><label>X<input type="number" aria-label="Top right X" required min="0" step="any" inputmode="decimal"></label><label>Y<input type="number" aria-label="Top right Y" required min="0" step="any" inputmode="decimal"></label></div>
+      <div class="pin-row"><strong>Bottom right</strong><label>X<input type="number" aria-label="Bottom right X" required min="0" step="any" inputmode="decimal"></label><label>Y<input type="number" aria-label="Bottom right Y" required min="0" step="any" inputmode="decimal"></label></div>
+      <div class="pin-row"><strong>Bottom left</strong><label>X<input type="number" aria-label="Bottom left X" required min="0" step="any" inputmode="decimal"></label><label>Y<input type="number" aria-label="Bottom left Y" required min="0" step="any" inputmode="decimal"></label></div>
+      <p>Use the arrow keys to move one pixel at a time.</p>
+      <button class="btn primary">Apply coordinates</button>
+    </form>
+  </dialog>
+  <dialog id="zoom" aria-label="Enlarged rectified document">
+    <div class="card-head"><h2>Rectified result</h2>
+      <button class="square" data-close aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+    </div>
+    <div tabindex="0" class="zoom-scroll"><canvas id="largeCanvas" aria-label="Enlarged output"></canvas></div>
+  </dialog>
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

@@ -1,4 +1,35 @@
-# Perspectra | Pre-redesign audit
+# Perspectra audit
+
+## Code freeze review, 18 December 2026
+
+The original audit below describes historical behavior. The current implementation and limitations are in [Architecture](ARCHITECTURE.md), [Mathematics](MATHEMATICS.md) and [Testing](TESTING.md). The review covered the 19 changed files from `9da1111` through `e444b2e`, including the two new math modules, browser tests, documentation and vendor notice. Removing the documented callback and its header in memory reproduced the prior ESM bundle byte for byte. No other vendor changes were needed.
+
+| Finding | Root cause | Current resolution |
+| --- | --- | --- |
+| H1, H9, M6 · stale output or feedback | Shared state could outlive its crop or request. | Atomic invalidation, request IDs, per-job guards and awaited clipboard/PNG operations. |
+| H2, H3, M2 · invalid projections and edge loss | An invertible matrix can cross a pole. Poor scaling and mixed coordinate conventions compounded the error. | Convexity and coverage checks, normalized solve, sign and residual checks, inclusive pixel centers and clamped bilinear neighbors. |
+| H4, H5 · misleading math | Rounded output and global Cartesian arrows obscured the actual solve. | Full-precision trace, replay tests, both inverse products and shared Jacobian at a specified anchor. |
+| H6, H7, M3 · sample and resolution | The original projection and low-resolution processing path discarded evidence. | A single projective sample, retained source, bounded working raster, independent overlay and optional detailed OCR crop. |
+| H8 · quality and progress | Old global measures rewarded noise and PNG saved the text-export state. | Six measured indicators, unrated cases and separate text completion. |
+| M1, M4, M5, L1 · controls and maintenance | Pointer handling, layout and legacy naming were mixed in a single controller. | Pointer ownership, rollback, keyboard fields, responsive views, Perspectra branding and separate modules. |
+
+### Regressions found during this review
+
+- A rejected upload superseded a queued correction after its previous result was invalidated. The old callback correctly stopped, leaving a valid selection without a result. The newest failed load now resumes only an unfinished crop and preserves the file error.
+- Sparse corner arrays skipped validation through JavaScript's array iteration rules. The validator now checks every slot and both coordinates before arithmetic.
+- Hiding an image retained file input and canvas references. Removal releases those buffers, clears the coordinate summary and resets the form. The repeated-upload fixture now creates a fresh file list on every selection.
+- Duplicate working-coordinate conversions and Jacobian evaluation could diverge between displays. Both now use shared calculations. Unused badge and textarea styles were removed.
+
+### Freeze checklist
+
+- [x] Review application, report, vendor patch, style and test changes.
+- [x] Reproduce failures with focused tests, fix them and rerun the full suites.
+- [x] Exercise desktop and emulated touch, inspect exports and rerun the five photo comparisons.
+- [x] Document execution, ownership, formulas, test evidence, references and report requirements.
+- [ ] Physical device, non-Chromium, screen reader, native permission and desktop Word checks remain manual.
+- [ ] Group-authored PDF, contribution verification and submission remain separate from code freeze.
+
+## Historical pre-redesign audit
 
 **15 December 2026 · MATH 018 Long Examination 2 · Internal target Friday, 18 December 2026**
 
@@ -6,7 +37,7 @@
 
 **Keep the current engine.** The sample maps its four corners accurately at full precision. The largest error rises to **54.94 px** when the displayed matrix is reused. The project needs reliable geometry checks and reproducible explanations more urgently than a replacement solver.
 
-This is an audit and implementation checklist. All four application files are unchanged. Line numbers refer to the inspected snapshot.
+This section records the original audit. All four application files were unchanged during that pass. Line numbers refer to the pre-refactor snapshot. See the [implementation checklist](#phase-1-implementation-checklist) for the initial remediation and the [math notes](MATHEMATICS.md) for the corrected algorithms.
 
 ## Scope and architecture
 
@@ -14,10 +45,10 @@ The complete workspace initially contained one directory, `RectifyLA/`, with fou
 
 | Source | Responsibility and data flow |
 | --- | --- |
-| [index.html](../RectifyLA/index.html) | Defines the sidebar, Studio, matrix log, three canvases and controls. Loads two classic scripts in order at lines 181–182, after the markup. |
-| [style.css](../RectifyLA/style.css) | Flex shell, grid cards, canvas sizing, status styles and one responsive breakpoint at 900 px. |
-| [math.js](../RectifyLA/math.js) | Five DOM-free functions. `getHomography` constructs two equations per point pair. `solveGauss` copies the augmented system, pivots, eliminates and back-substitutes. `det3x3`, `invert3x3` and `transformPoint` implement cofactor expansion, adjugate inversion and homogeneous division. |
-| [app.js](../RectifyLA/app.js) | Owns `sourceImage`, four ordered corners and `draggingIndex`. Handles loading, drawing, sampling, the inspector, tabs, clipboard and PNG export. Calls `loadSampleDocument()` once at startup. |
+| [index.html](../index.html) | Defines the sidebar, Studio, matrix log, three canvases and controls. Loads two classic scripts in order at lines 181–182, after the markup. |
+| [style.css](../style.css) | Flex shell, grid cards, canvas sizing, status styles and one responsive breakpoint at 900 px. |
+| math.js ([current module](../js/math.js)) | Five DOM-free functions. `getHomography` constructs two equations per point pair. `solveGauss` copies the augmented system, pivots, eliminates and back-substitutes. `det3x3`, `invert3x3` and `transformPoint` implement cofactor expansion, adjugate inversion and homogeneous division. |
+| app.js ([current entry point](../js/app.js)) | Owns `sourceImage`, four ordered corners and `draggingIndex`. Handles loading, drawing, sampling, the inspector, tabs, clipboard and PNG export. Calls `loadSampleDocument()` once at startup. |
 
 **Image path.** A file goes through FileReader, an Image, a resized canvas, a PNG data URL and another Image. The sample starts with a generated canvas. Both paths reach `applyLoadedImage`, which installs the scaled source, sets pins and runs `rectifyImage`. A pointer release, the arrow or the overlay checkbox runs correction again.
 
@@ -180,12 +211,58 @@ The current app demonstrates manual matrix operations, linear systems, eliminati
 - [x] Check valid and invalid fixtures, reproduce stale output, inspect quality claims and measure responsive layouts.
 - [x] Record severity, evidence, root causes, proposed resolutions and regression risks.
 
-### Pending implementation in recommended order
+### Phase 1 implementation checklist
 
-1. [ ] **Protect results and loading** (H1, H9, M1, M6). Automate the current failure cases. Require that only a valid current revision can be copied or exported.
-2. [ ] **Harden geometry and sampling** (H2, H3, M2). Pass identity, valid zero-h₃₃, invalid quadrilateral and opaque-border tests without replacing manual math.
-3. [ ] **Make the demonstration reproducible** (H4–H6). Replay the elimination trace, verify anchor-dependent directions and compare a corrected sample against independent landmarks.
-4. [ ] **Preserve detail and measure quality** (H7, H8, M3). Validate resolution, memory limits, truthful states, matched quality fixtures and actionable advice.
-5. [ ] **Adapt the Studio to desktop and mobile** (M4, M5, L1). Retest all seven widths, physical touch, keyboard and zoom. Preserve working upload, sample, grid, log and PNG flows.
-6. [ ] **Add editable extraction and export** after the correction path is stable. Pin and acknowledge Tesseract.js and its worker, core and language data if used. Document any DOCX dependency and network requirements. Verify real recognition, cancellation, editing and exported text in a document reader. Keep PNG available if OCR fails. Defer optional study tools until these checks pass.
-7. [ ] **Prepare exam evidence.** Include source, run guide, dependency and source acknowledgments, screenshots and a PDF covering title and members, introduction, objectives, mathematics, methodology, demonstration, sample computations, conclusion and references. Use an identity control and a perspective example with worked values. Confirm each member can explain the implementation.
+15 December 2026. The original findings above remain as the baseline. See [README](../../README.md) for the module map, processing limits and test instructions.
+
+- [x] Preserve the Studio, sample, upload, grid, inspector, log, copy and PNG flows. Switch to one module bootstrap. Remove the original two scripts after browser verification.
+- [x] Protect revisions and outputs (H1, H9, M1, M6). Reject stale loads and PNG completions, handle pointer cancellation and guard manual edits. Await clipboard writes.
+- [x] Harden geometry and sampling (H2, H3, M2). Test singular and crossed input, a valid zero-h₃₃ case, inverse residuals, identity borders and an independent interior color.
+- [x] Make the computation reproducible (H4–H6). Record and replay the actual elimination steps, copy full precision, evaluate the local Jacobian and project the sample as one page.
+- [x] Separate preview and working resolution, cache source pixels, use PNG blobs, derive workflow status and replace area-only scoring with measured heuristics (H7, H8, M3). Restore zoom and restrict gesture interception to the input canvas (part of M4).
+- [x] Verify 20 Node tests and 19 Brave browser checks. The browser tests use synthetic pointer events, a test clipboard and intercepted download clicks. PNG encoding and decoding use real browser APIs.
+
+### Phase 1.1 stabilization and regression review
+
+15 December 2026. The findings below refer to the Phase 1 verification report. The earlier audit above remains a historical snapshot.
+
+- [x] Keep the validation banner and output footer space stable during a repair drag. Verify the same source Y after a one-pixel horizontal motion, exact recovery in the browser test and rollback on cancellation.
+- [x] Apply the original grab offset through the final pointer release, including releases with no intermediate move. A stationary offset click leaves the pin unchanged.
+- [x] Check all six distances, effective thickness, corner height and usable area in the working image. The 0.1 px striped selection now clears all derived results and disables export.
+- [x] Size the destination from working pixels. Suppress percentages on tiny images and the tested dense noise and stripe fixtures. The [run guide](../../README.md) describes the heuristics and limits.
+- [x] Validate dimensions, scale the entire augmented row, record each division and replay the logged operations. Check intermediate values and solution residuals. Balance rows for inversion and check both identity products. See [numerical limits](MATHEMATICS.md#supported-numerical-limits).
+- [x] Reset stale clipboard feedback on retry or document change, ignore late failures and allow existing controls to wrap at 320 px.
+
+| Verification | Observed outcome |
+| --- | --- |
+| Node.js 24.18.0 | 29 of 29 tests passed, including extreme exponents, finite inaccurate solutions, near-singular inverses and malformed matrices. |
+| Brave on Windows | 32 of 32 browser checks passed twice. PNG encoding and decoding used real browser APIs. Clipboard and disk writes were intercepted. |
+| Native mouse | After a folded crop, dragging back to the visible corner placed TL at (95,54) against the original (95,55). The previous recovery missed by about 105 source pixels vertically. |
+| Additional seeded checks run in memory | 10,000 valid projective maps, 50,000 interior points, maximum forward error below 3.5 × 10⁻¹¹ px. Both solve and inversion rejected all 5,000 singular integer fixtures. Independent bilinear calculations matched all 606,550 tested RGB pixels. |
+
+**No remaining blocker was reproduced in the Phase 1.1 checks.** The quality estimate still needs calibration on real pages. The tests do not establish physical touch behavior, permission handling by the operating system or performance on resource-constrained phones. No Phase 2 work was started.
+
+### Remaining work at the end of Phase 1.1
+
+1. [ ] **Validate on real devices.** Profile large images and calibrate the quality estimates on varied documents. Test touchscreen capture, clipboard permissions, disk saving, mobile memory and other browser engines.
+2. [ ] **Adapt the interface** in a later pass (M4, M5). Add keyboard pin editing and interactive step navigation. Retest all seven widths, physical touch, keyboard, screen readers and zoom.
+3. [ ] **Add editable extraction and export** in a later pass. Pin and acknowledge Tesseract.js and its worker, core and language data if used. Document any DOCX dependency and network requirements. Verify recognition, cancellation, editing and exported text in a document reader. Keep PNG available if OCR fails.
+4. [ ] **Prepare exam evidence.** Include source, run guide, dependency and source acknowledgments, screenshots and a PDF covering title and members, introduction, objectives, mathematics, methodology, demonstration, sample computations, conclusion and references. Confirm each member can explain the implementation.
+
+## Phase 3 Studio and Math Explorer
+
+- [x] Repair test imports, the browser frame URL and current documentation links after the original folder rename. The original two Node suites failed to resolve their imports. All 29 original tests passed after the path fix.
+- [x] Replace the old shell with responsive cards, a branded sidebar and phone navigation, SVG controls, a five-step progress indicator, independent scrolling logs and collapsible matrix previews. Display only implemented destinations.
+- [x] Add keyboard coordinates, reset, comparison and an enlarged clean result. Preserve pixel-center conversion, pointer ownership, offsets and cancellation. Keep `math.js` and `geometry.js` byte-for-byte identical. The sample retains its original pins and 377 × 285 output.
+- [x] Reuse the analyzer’s measured contributions for brightness, contrast and edge detail. Suppress percentages on unrated images. Keep the scoring thresholds and computation intact.
+- [x] Add local English OCR with progress, cancellation, retry, an editable plain-text result, copy and TXT export. Protect edits and reject stale jobs. See [dependencies](../../README.md#dependencies).
+- [x] Exercise the required widths and three extra widths. Add new regressions for stale corrections, cancelled recognition and failed re-extraction.
+- [ ] Repeat both browser suites after the final refinements. Check real touch, permission prompts, saved files, other engines, screen readers and larger classroom photos on mobile hardware.
+
+| Check | Evidence |
+| --- | --- |
+| Node.js 24.18.0 | 32 tests passed. This includes the original 29, extended quality assertions and three new asynchronous state tests. |
+| Brave on Windows, first pass | All 32 existing browser checks passed. A native mouse drag moved a pin in a 390 px frame. Clipboard and file saving were intercepted in tests. |
+| Responsive checks in Brave | Passed at 360, 390, 768, 1024, 1440 and 1920 CSS pixels, plus 320, 861 and 1280. Checks included viewport overflow, panel placement, controls, coordinates, reset, compare, enlargement, phone tabs and internal matrix scrolling. |
+| OCR and TXT in Brave | Cancellation, sample recognition, editing, intercepted copy, UTF-8 blob text and clear passed. The OCR engine read “Linear Algebra” but misread some body text and matrix entries. Review is necessary. |
+| Follow-up | Visual inspection found a tablet sidebar scrollbar and full-width bars despite lower numeric percentages. Corrected the artwork margins and bar selector. Also refined pending and invalid states, grid arrows and mobile result spacing. Added browser assertions for sidebar overflow, the bars and blank-page failure. Browser access was lost before rerunning these changes. Both bundled WebAssembly variants returned empty text on a blank image in a separate Node check. |
