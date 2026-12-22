@@ -227,6 +227,15 @@ figure canvas { width: min(100%, 170px); background: #fff; border: 1px solid #e6
 .derivation details > summary { font-size: 1rem; margin: 0; text-align: left; }
 .derivation details[open] > summary { color: var(--link); }
 .derivation h3 { font-size: .95rem; margin: 20px 0 8px; }
+#mathDetails .lesson { color: var(--link); font-size: .86rem; font-weight: 600; }
+.derivation details details { margin-top: 16px; padding-inline: 12px; border: 1px solid var(--border); border-radius: 10px; }
+.derivation details details > summary { font-size: .9rem; }
+.derivation .working { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.65; }
+.derivation select { min-width: 0; max-width: 100%; }
+.operator-demo { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; margin-top: 16px; }
+.operator-demo figure { width: min(100%, 260px); text-align: center; font-size: .8rem; color: var(--secondary); }
+.operator-demo svg { width: 100%; fill: currentColor; }
+.operator-demo pre { flex: 1 1 310px; min-width: 0; }
 .table-scroll { overflow: auto; border: 1px solid var(--border); border-radius: 10px; }
 .table-scroll table { border-collapse: collapse; width: 100%; text-align: left; font-size: .88rem; font-variant-numeric: tabular-nums; }
 .table-scroll th, .table-scroll td { padding: 9px 14px; white-space: nowrap; }
@@ -447,6 +456,7 @@ dialog::backdrop { background: #17152d88; }
   #tab-math-log .actions button { flex: 1; padding: 0 4px; font-size: .8rem; }
   .trace-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   .trace-controls select { grid-row: 1; grid-column: 1/-1; }
+  .trace-controls.operator-controls { display: flex; }
   .table-scroll th, .table-scroll td { padding: 8px; }
   .local-map { justify-content: center; gap: 0; }
   .quality-content { flex-direction: column-reverse; align-items: stretch; }

@@ -72,6 +72,21 @@
     trace.dispatchEvent(new w.Event("change"));
     check(id("intermediate").textContent === id("triangular").textContent &&
       id("nextFrame").disabled, "last frame agrees with upper triangular system");
+    check(id("edgeRows").rows.length === 4 && id("vectorWork").textContent.includes("-17400") &&
+      id("centerWork").textContent.includes("(236.25, 175)") &&
+      id("ref").textContent !== id("triangular").textContent &&
+      id("projectionWork").textContent.includes("(376, 284) px") &&
+      id("detWork").textContent.includes("C12") && id("adjugate").textContent.includes("145.434"),
+      "sample pins, centroid, separate REF, projection and adjugate are populated");
+    for (const [operator, expected] of Object.entries({
+      identity:"(2, 1)", dilation:"(4, 2)", rotation:"(-1, 2)", reflection:"(2, -1)"
+    })) {
+      id("operator").value = operator;
+      id("operator").dispatchEvent(new w.Event("change"));
+      check(id("operatorWork").textContent.endsWith("Mx = " + expected + "ᵀ") &&
+        id("augMatrixOut").textContent === logText && output.toDataURL() === png,
+        operator + " updates only the classroom example");
+    }
     selectTab("studio");
     id("qualityDetails").click();
     check(!id("tab-quality").hidden && id("measurements").children.length === 6 &&
@@ -157,6 +172,9 @@
     pointer("pointerdown", 95,55);
     pointer("pointerup", 123,85);
     check(coords().startsWith("(123,85)"), "release without an intermediate move uses final position");
+    await until(() => !id("downloadBtn").disabled);
+    check(id("vectorWork").textContent.includes("(252, -50)") &&
+      id("centerWork").textContent.includes("(243.25, 182.5)"), "moving a pin recomputes vectors and center");
     await reloadSample();
     for (const type of ["pointercancel", "lostpointercapture"]) {
       pointer("pointerdown", 95,55);
@@ -164,7 +182,9 @@
       check(id("srcCoordsText").textContent === initial, "ignore second pointer before " + type);
       pointer("pointermove", 135,70);
       check(id("downloadBtn").disabled && id("copyMathBtn").disabled && id("downloadMathBtn").disabled &&
-        !id("intermediate").textContent && !id("cornerPairs").rows.length, "dirty crop clears the trace and disables exports");
+        !id("intermediate").textContent && !id("cornerPairs").rows.length && !id("edgeRows").rows.length &&
+        !id("ref").textContent && !id("detWork").textContent && !id("projectionWork").textContent,
+        "dirty crop clears the trace and disables exports");
       check(id("qualityScore").textContent === "—" && id("qualityDetails").disabled, "no stale analysis during drag");
       pointer(type, 135,70);
       await until(() => !id("downloadBtn").disabled);

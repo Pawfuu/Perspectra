@@ -260,11 +260,11 @@ let paintedResult;
 function paintResult(result, image) {
   if (paintedResult === result) return;
   paintedResult = result;
-  byId("qInvertible").textContent = result ? "Non-singular" : "—";
+  byId("qInvertible").textContent = result ? "Nonsingular" : "—";
   byId("qWarp").textContent = result ? "Successful" : "Pending";
   byId("mathDetails").hidden = !result;
   byId("mathIntro").textContent = result ?
-    "Follow the four corners through Gaussian elimination to the final image. Matrices in the walkthrough are rounded for reading. The report keeps full precision." :
+    "Follow your selected corners through the calculation. The walkthrough rounds values for reading. Copy or save the report for full precision. Page references use PDF page numbers." :
     "Rectify a document in the Studio to see the calculation.";
   if (!result) {
     renderComputation(null);

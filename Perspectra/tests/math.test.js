@@ -6,7 +6,9 @@ import {
 import {
   destination, fromDisplay, orderCorners, rectangle, toDisplay, validateQuad
 } from "../js/geometry.js";
-import { computation, formatMatrix, mathSummary } from "../js/computation.js";
+import {
+  classroomTransform, cofactorExpansion, computation, cornerVectors, formatMatrix, mathSummary
+} from "../js/computation.js";
 
 function close(actual, expected, tol = 1e-9) {
   assert.ok(Math.abs(actual - expected) <= tol, actual + " vs " + expected);
@@ -20,6 +22,66 @@ function compare(actual, expected, tol) {
 const I = [[1,0,0],[0,1,0],[0,0,1]];
 const sample = [[95,55],[375,35],[425,315],[50,295]];
 const square = rectangle({ width: 51, height: 51 });
+
+test("Explorer angles use two outgoing edges and source norms stay separate from working spans", () => {
+  const corners = [[0,0],[4,0],[7,4],[3,4]];
+  const vectors = cornerVectors(corners);
+  assert.deepEqual(vectors[0].a, [4,0]);
+  assert.deepEqual(vectors[0].b, [3,4]);
+  compare(vectors.map(v => v.length), [4,5,4,5]);
+  compare(vectors.map(v => v.dot), [12,-12,12,-12]);
+  compare(vectors.map(v => v.angle), [53.13010235,126.86989765,53.13010235,126.86989765], 1e-8);
+  assert.ok(cornerVectors(square).every(v => v.dot === 0 && v.angle === 90));
+  const source = { width: 480, height: 360 }, working = { width: 240, height: 180 };
+  const target = destination(sample.map(p => p.map(x => x/2 - 0.25)));
+  const data = computation({ corners: sample, source, working, target, ...getHomography(sample, target.corners) });
+  compare(data.workingLengths, data.vectors.map(v => v.length / 2));
+  const [a,b,w] = data.homogeneous;
+  compare([a/w,b/w], target.corners[2]);
+});
+
+test("classroom REF divides every augmented entry by its pivot without changing the trace", () => {
+  const target = destination(sample), source = {width:480, height:360};
+  const result = { ...getHomography(sample, target.corners), corners:sample, target, source, working:source };
+  const before = structuredClone(result.log.steps);
+  const { ref, triangular } = computation(result);
+  assert.deepEqual(result.log.steps, before);
+  assert.equal(ref.length, 8);
+  assert.ok(triangular.some((row, i) => row[i] !== 1));
+  ref.forEach((row, i) => {
+    assert.equal(row.length, 9);
+    assert.equal(row.findIndex(x => x !== 0), i);
+    assert.equal(row[i], 1);
+    compare(row.map(x => x * triangular[i][i]), triangular[i]);
+    close(row.slice(0,8).reduce((sum, x, j) => sum + x * result.log.h[j], 0), row[8]);
+  });
+});
+
+test("Unit 2 Example 4 and the photo agree with the cofactor and inverse definitions", () => {
+  const M = [[2,0,-1],[1,1,0],[0,-2,3]];
+  assert.deepEqual(cofactorExpansion(M).cofactors, [[3,-3,-2],[2,6,4],[1,-1,2]]);
+  assert.equal(det3x3(M), 8);
+  const photo = getHomography(sample, destination(sample).corners);
+  for (const { H, inverse } of [{ H:M, inverse:invert3x3(M) }, photo]) {
+    const { cofactors, adjugate } = cofactorExpansion(H);
+    const det = H[0].reduce((sum, x, j) => sum + x * cofactors[0][j], 0);
+    close(det, det3x3(H));
+    compare(multiply(H, adjugate), I.map(row => row.map(x => x * det)));
+    compare(adjugate.map(row => row.map(x => x / det)), inverse);
+    compare(multiply(inverse, H), I);
+  }
+});
+
+test("Unit 2 plane operators act on the classroom column (2, 1)ᵀ", () => {
+  for (const [name, expected] of Object.entries({
+    identity:[2,1], dilation:[4,2], rotation:[-1,2], reflection:[2,-1]
+  })) {
+    const { matrix, input, output } = classroomTransform(name);
+    assert.deepEqual(input, [2,1]);
+    assert.deepEqual(matrix.map(row => row.length), [2,2]);
+    assert.deepEqual(output, expected);
+  }
+});
 
 test("scaled partial pivoting swaps rows, preserves input and rejects singular systems", () => {
   const A = [[0,2],[1,1]], b = [4,3], steps = [];

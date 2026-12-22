@@ -1,5 +1,5 @@
 import { basisAt, multiply, transformPoint } from "./math.js";
-import { distance } from "./geometry.js";
+import { distance, workingCorners } from "./geometry.js";
 
 export const labels = ["Top left", "Top right", "Bottom right", "Bottom left"];
 export const dimensions = size => size.width + " × " + size.height + " px";
@@ -9,9 +9,49 @@ export const equations = [
   "u = (h1 x + h2 y + h3) / w",
   "v = (h4 x + h5 y + h6) / w",
   "",
+  "x h1 + y h2 + h3 − xu h7 − yu h8 = u",
+  "x h4 + y h5 + h6 − xv h7 − yv h8 = v",
+  "",
   "[ x  y  1  0  0  0  −xu  −yu | u ]",
   "[ 0  0  0  x  y  1  −xv  −yv | v ]"
 ].join("\n");
+
+/** Two vectors pointing away from each pin give its interior angle in degrees. */
+export function cornerVectors(corners) {
+  return corners.map((p, i) => {
+    const next = corners[(i + 1) % 4], previous = corners[(i + 3) % 4];
+    const a = next.map((x, j) => x - p[j]);
+    const b = previous.map((x, j) => x - p[j]);
+    const length = distance(p, next), otherLength = distance(p, previous);
+    const dot = a[0] * b[0] + a[1] * b[1];
+    // A valid crop has nonzero edges. Clamp roundoff at the ends of acos's domain.
+    const cosine = Math.max(-1, Math.min(1, dot / (length * otherLength)));
+    return { a, b, length, otherLength, dot, angle: Math.acos(cosine) * 180 / Math.PI };
+  });
+}
+
+/** Expand pixel-space H for teaching. The solver inverts a balanced Hₙ separately. */
+export function cofactorExpansion(H) {
+  const cofactors = H.map((row, i) => row.map((_, j) => {
+    const [[a, b], [c, d]] = H.filter((_, r) => r !== i)
+      .map(line => line.filter((_, k) => k !== j));
+    return (-1) ** (i + j) * (a * d - b * c);
+  }));
+  const adjugate = cofactors.map((row, i) => row.map((_, j) => cofactors[j][i]));
+  return { cofactors, adjugate };
+}
+
+/** Unit 2 LASS, pp. 23–24. Use exact quarter-turn entries and Cartesian axes. */
+export function classroomTransform(operator) {
+  const matrix = {
+    identity: [[1, 0], [0, 1]],
+    dilation: [[2, 0], [0, 2]],
+    rotation: [[0, -1], [1, 0]],
+    reflection: [[1, 0], [0, -1]]
+  }[operator];
+  const input = [2, 1];
+  return { matrix, input, output: multiply(matrix, input.map(x => [x])).flat() };
+}
 
 export function formatMatrix(rows, fmt = String, augmented = false) {
   const strings = rows.map(row => row.map(x => fmt(x)));
@@ -19,6 +59,18 @@ export function formatMatrix(rows, fmt = String, augmented = false) {
   return strings.map(row => "[ " + row.map((x, j) =>
     (augmented && j === row.length - 1 ? "| " : "") + x.padStart(widths[j])
   ).join("  ") + " ]").join("\n");
+}
+
+/** Expand the three signed minors in row one, using the same order as det3x3. */
+export function determinantSteps({ H, determinant }, { cofactors }, fmt = String) {
+  const lines = cofactors[0].map((value, j) => {
+    const [a, b] = H[1].filter((_, k) => k !== j).map(fmt);
+    const [c, d] = H[2].filter((_, k) => k !== j).map(fmt);
+    return `C1${j+1} = ${j === 1 ? "−" : "+"}[(${a})(${d}) − (${b})(${c})] = ${fmt(value)}`;
+  });
+  const terms = H[0].map((x, j) => `(${fmt(x)})(${fmt(cofactors[0][j])})`);
+  return [...lines, "", "det(H) = H11 C11 + H12 C12 + H13 C13",
+    "       = " + terms.join(" + "), "det(H) = " + fmt(determinant)].join("\n");
 }
 
 export function operation(step, fmt = String) {
@@ -50,7 +102,7 @@ export function substitution(step, triangular, h, fmt = String) {
  * @returns {object} Frames, substitutions, identity products, residuals and
  * local directions computed from the original values before display rounding.
  */
-export function computation({ corners, target, H, inverse, log }) {
+export function computation({ corners, target, H, inverse, log, source, working }) {
   const { A, b, h, steps, center } = log;
   const checks = corners.map((p, i) => {
     const q = target.corners[i];
@@ -58,12 +110,20 @@ export function computation({ corners, target, H, inverse, log }) {
     return { forward, backward, error: distance(forward, q), inverseError: distance(backward, p) };
   });
   const [dx, dy] = basisAt(H, center);
+  const triangular = steps.find(s => s.type === "triangular").matrix;
+  // Lesson 2.1 requires leading ones. Scale a copy, keeping the trace untouched.
+  const ref = triangular.map((row, i) => row.map(x => x / row[i]));
+  const pins = workingCorners(corners, source, working);
+  const workingLengths = pins.map((p, i) => distance(p, pins[(i + 1) % 4]));
   const residual = A.map((row, i) => row.reduce((sum, x, j) => sum + x * h[j], 0) - b[i]);
   return {
+    vectors: cornerVectors(corners), workingLengths, ...cofactorExpansion(H),
+    // The bottom-right destination has two nonzero coordinates to divide out.
+    homogeneous: multiply(H, [...corners[2], 1].map(x => [x])).flat(),
     system: A.map((row, i) => [...row, b[i]]),
     scales: steps.filter(s => s.type === "scale"),
     frames: steps.filter(s => s.matrix && s.type !== "triangular"),
-    triangular: steps.find(s => s.type === "triangular").matrix,
+    triangular, ref,
     solved: steps.filter(s => s.type === "solve"),
     checks, residual, identity: multiply(H, inverse), reverseIdentity: multiply(inverse, H),
     dx, dy, mappedCenter: transformPoint(H, ...center)
@@ -76,7 +136,7 @@ export function computation({ corners, target, H, inverse, log }) {
  * @returns {string} Reproducible report using round-trip binary64 decimal strings.
  */
 export function mathSummary(result, data = computation(result)) {
-  const { documentName, source, working, corners, target, H, inverse, determinant, log } = result;
+  const { documentName, source, working, corners, target, H, inverse, log } = result;
   const { system, frames, scales, triangular, solved, checks, residual, identity, reverseIdentity, dx, dy, mappedCenter } = data;
   const augmented = rows => formatMatrix(rows, String, true);
   return [
@@ -85,38 +145,53 @@ export function mathSummary(result, data = computation(result)) {
     "Source " + dimensions(source) + " · Working " + dimensions(working) + " · Destination " + dimensions(target),
     "Pixel centers, x rightward and y downward. Each span includes both endpoints.",
     ...corners.map((p, i) => labels[i] + "  " + point(p) + " → " + point(target.corners[i])),
-    "", "1. Normalization and homography equations",
+    "", "1. Plane vectors · Lessons 1.1 and 1.2",
+    "At each source pin, a points to the next pin and b to the previous pin.",
+    ...data.vectors.map((v, i) => labels[i] + "  a = " + point(v.a) + "  b = " + point(v.b) +
+      "  ‖a‖ = " + v.length + " px  a·b = " + v.dot + "  angle = " + v.angle + "°"),
+    "Mean of four source pins = " + point(log.center),
+    "Working edge lengths (top, right, bottom, left) in px = " + point(data.workingLengths),
+    "", "2. Matrices and linear systems · Lessons 1.3 and 2.1",
+    "Project extension · Normalization and homography equations",
     "Translate each centroid to the origin and scale mean distance to √2.",
     "Source normalization Ts", formatMatrix(log.sourceT),
     "Destination normalization Td", formatMatrix(log.targetT),
     ...log.sourcePoints.map((p, i) => labels[i] + "  " + point(p) + " → " + point(log.targetPoints[i])),
     "Normalized coordinates (x, y) → (u, v). Hn uses row-major h1 to h8, h9 = 1.",
     equations, "", "Original 8×9 augmented matrix [A | b]", augmented(system),
-    "", "2. Gaussian elimination with scaled partial pivoting",
+    "", "3. Gaussian elimination · Lesson 2.1",
+    "Numerical choice · Scaled partial pivoting",
     "Divide each row by its largest absolute coefficient, excluding b when choosing the divisor.",
     ...scales.map(s => operation(s)),
     "Choose the largest absolute entry at or below the diagonal. Matrices follow each operation.",
     ...frames.flatMap(s => ["", operation(s), augmented(s.matrix)]),
     "", "Upper triangular system", augmented(triangular),
-    "", "3. Back-substitution",
+    "", "Back-substitution",
     ...solved.map(s => substitution(s, triangular, log.h)),
     "Solution vector h = " + point(log.h) + "ᵀ",
     "Normalized Hn", formatMatrix(log.normalized),
-    "", "4. Pixel coordinates",
+    "A h − b = " + point(residual) + "ᵀ",
+    "", "Classroom comparison only · REF (Lesson 2.1, p. 37)",
+    "Divide each triangular row, including its right side, by its diagonal entry.", augmented(data.ref),
+    "", "4. Determinants and inverses · Lessons 2.2–2.4 and Unit 2 LASS",
     "H projects source points onto the rectified page. Divide by the third coordinate.",
     "(a, b, w)ᵀ = H (x, y, 1)ᵀ    (u, v) = (a / w, b / w)",
-    "H = Td⁻¹ Hn Ts", formatMatrix(H), "det(H) = " + determinant,
+    "H = Td⁻¹ Hn Ts", formatMatrix(H), determinantSteps(result, data),
+    "Cofactors of H", formatMatrix(data.cofactors), "adj(H) = Cᵀ", formatMatrix(data.adjugate),
+    "H⁻¹ = adj(H) / det(H). The engine inverts the balanced normalized map and restores pixel units.",
     "H⁻¹ locates the source sample for each destination pixel, using bilinear interpolation.",
     "H⁻¹ = Ts⁻¹ Hn⁻¹ Td", formatMatrix(inverse),
-    "", "5. Numerical verification",
-    "A h − b = " + point(residual) + "ᵀ",
+    "", "Numerical verification",
     "H H⁻¹", formatMatrix(identity), "H⁻¹ H", formatMatrix(reverseIdentity),
     "Corner mapping residual = Euclidean distance from projected to expected point (px)",
     ...checks.map((c, i) => labels[i] + "  H → " + point(c.forward) + "  error " + c.error +
       "  H⁻¹ → " + point(c.backward) + "  error " + c.inverseError),
     "Maximum forward error (px) = " + log.forwardError,
     "Maximum inverse error (px) = " + log.inverseError,
-    "", "6. Local directions",
+    "", "5. Projective application · Bottom right",
+    "H " + point([...corners[2], 1]) + "ᵀ = " + point(data.homogeneous) + "ᵀ",
+    "After division by w = " + data.homogeneous[2] + " → " + point(checks[2].forward),
+    "", "Advanced implementation · Local directions",
     "H is linear in homogeneous coordinates. Division by w generally makes the Cartesian map nonlinear.",
     "Source centroid " + point(log.center) + " → " + point(mappedCenter),
     "Jᵢⱼ = (Hᵢⱼ − pᵢ H₃ⱼ) / w, where p = (u, v) is the mapped centroid and w is its homogeneous denominator.",

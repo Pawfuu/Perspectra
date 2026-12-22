@@ -287,7 +287,7 @@
     <div id="tab-math-log" hidden>
       <section class="card">
         <div class="card-head">
-          <h2><svg class="icon" aria-hidden="true"><use href="#i-math"/></svg>Perspective transformation</h2>
+          <h2><svg class="icon" aria-hidden="true"><use href="#i-math"/></svg>From four corners to a flat page</h2>
           <div class="actions">
             <button id="copyMathBtn2" class="btn soft" disabled><svg class="icon" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy all steps</span></button>
             <button id="downloadMathBtn" class="btn primary" disabled><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Save report</button>
@@ -296,36 +296,57 @@
         <p id="mathIntro">Rectify a document in the Studio to see the calculation.</p>
         <div id="mathDetails" hidden>
           <div class="facts"><div>Destination<span id="targetSize"></span></div><div>Matrix<span id="qInvertible"></span></div><div>Rectification<span id="qWarp"></span></div><div>Max. forward error<span id="forwardError"></span></div></div>
-          <div class="inspector-matrices">
-            <section><h3>H · Photo → page</h3><pre id="fullH" tabindex="0" aria-label="Homography"></pre>
-              <p>H projects a point from the photo onto the page. Divide the first two coordinates by the third to get pixels.</p></section>
-            <section><h3>H⁻¹ · Page → photo</h3><pre id="fullInverse" tabindex="0" aria-label="Inverse homography"></pre>
-              <p>For every output pixel, H⁻¹ locates the point to sample in the photo. Bilinear interpolation blends its neighbors.</p></section>
-          </div>
-          <p id="fullDet"></p>
           <div class="derivation">
             <details open>
-              <summary><span>1. Corner pairs and equations</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <summary><span>1. Vectors and coordinates</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p class="lesson">Lesson 1.1 · pp. 7, 11, 13 &nbsp; / &nbsp; Lesson 1.2 · pp. 10, 40, 52</p>
+              <p>Read each corner as a plane vector in ℝ² from the top-left pixel center. In a photo, x increases to the right and y increases downward. The rectangle starts at (0, 0) and ends at (width − 1, height − 1).</p>
               <p id="sourceDimensions"></p>
               <div class="table-scroll" tabindex="0"><table><thead><tr><th>Corner</th><th>Source (x, y)</th><th>Destination (u, v)</th></tr></thead><tbody id="cornerPairs"></tbody></table></div>
-              <p>Pixel centers start at (0, 0). The last column is width − 1 and the last row is height − 1. Each corner supplies two equations.</p>
-              <p>To keep the coefficients comparable, center each set of points and scale its mean distance from the origin to √2. In these normalized coordinates we can set the last entry of Hₙ to 1.</p>
+              <h3>Measure the top-left angle</h3>
+              <p>Label the source pins A, B, C, D in table order. Subtract A from both neighbors so both arrows start at A. The norm gives length. A zero dot product means the edges are orthogonal.</p>
+              <pre id="vectorWork" class="working" tabindex="0"></pre>
+              <p>At each source pin, a points to the next pin and b to the previous one. The interior angle describes the photographed page. Perspective can make a square corner look acute or obtuse.</p>
+              <div class="table-scroll" tabindex="0"><table><thead><tr><th>Pin</th><th>Edge a</th><th>‖a‖ (px)</th><th>a · b (px²)</th><th>Angle</th></tr></thead><tbody id="edgeRows"></tbody></table></div>
+              <h3>Estimate the page size and find the center</h3>
+              <p>For each dimension, use the longer of the two opposing edges in the working image. Round the span and add one to count both endpoints. Size limits can shrink the result.</p>
+              <pre id="sizeWork" class="working" tabindex="0"></pre>
+              <p>Add the four source vectors and multiply by ¼. This average is the center used to prepare the equations.</p>
+              <pre id="centerWork" class="working" tabindex="0"></pre>
+            </details>
+            <details>
+              <summary><span>2. Matrices and linear equations</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p class="lesson">Lesson 1.3 · pp. 27, 59 &nbsp; / &nbsp; Lesson 2.1 · pp. 8, 26 &nbsp; / &nbsp; Lesson 2.2 · pp. 5–6</p>
+              <p>Each source pin has two known destination coordinates. Four pairs give eight equations. In A h = b, A is the 8 × 8 coefficient matrix, h is the 8 × 1 column of unknowns h1 through h8, and b is the 8 × 1 column of known values.</p>
+              <h3>Project extension · The homography model</h3>
+              <p>To keep the numbers comparable, Perspectra centers each point set and scales its mean distance from the origin to √2. These normalized coordinates are the actual inputs to the system.</p>
+              <div class="table-scroll" tabindex="0"><table><thead><tr><th>Rows</th><th>Normalized (x, y)</th><th>Normalized (u, v)</th></tr></thead><tbody id="normalizedPairs"></tbody></table></div>
+              <p>Read h1 through h8 across the rows of the 3 × 3 matrix Hₙ. Fix its last entry at 1 to choose a scale. Multiply both sides by w and move the terms containing h7 and h8 to the left. The coordinates are known, so each equation is linear in h.</p>
+              <pre id="equations" tabindex="0"></pre>
+              <h3>From the first pair to rows 1 and 2</h3>
+              <pre id="pairWork" class="working" tabindex="0"></pre>
+              <h3>Original 8 × 9 augmented matrix [A | b]</h3>
+              <p>The first eight columns multiply h1 through h8 in order. The divider separates the right-hand side. Scroll sideways to inspect wider matrices.</p>
+              <pre id="originalSystem" tabindex="0"></pre>
+              <details>
+              <summary>Advanced · Coordinate normalization<svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p>Each matrix translates its center to the origin and scales by √2 divided by the mean distance to that center. Apply it to (x, y, 1)ᵀ.</p>
               <div class="inspector-matrices">
                 <section><h3>Source normalization Ts</h3><pre id="sourceT" tabindex="0"></pre></section>
                 <section><h3>Destination normalization Td</h3><pre id="targetT" tabindex="0"></pre></section>
               </div>
-              <h3>Homography equations in normalized coordinates</h3>
-              <div class="table-scroll" tabindex="0"><table><thead><tr><th>Rows</th><th>Normalized (x, y)</th><th>Normalized (u, v)</th></tr></thead><tbody id="normalizedPairs"></tbody></table></div>
-              <p>Read h1 through h8 across the rows of Hₙ. Multiply by w and collect the unknowns to get the two rows below.</p>
-              <pre id="equations" tabindex="0"></pre>
-              <h3>Original 8 × 9 augmented matrix [A | b]</h3>
-              <pre id="originalSystem" tabindex="0"></pre>
+              </details>
             </details>
             <details>
-              <summary><span>2. Pivot selection and row operations</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
-              <p>Divide each row by its largest absolute coefficient, using only the eight columns left of the divider to choose the divisor. This also scales the right side.</p>
+              <summary><span>3. Gaussian elimination</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p class="lesson">Lesson 2.1 · pp. 24, 37, 48 &nbsp; / &nbsp; Lessons 2.3–2.4 · pp. 3–7, 27</p>
+              <p>Elementary row operations preserve the solution set. Swap two rows (Type I), multiply a row by a nonzero scalar (Type II), or add a multiple of another row (Type III). Each operation is equivalent to left multiplication by an elementary matrix.</p>
+              <h3>Forward elimination · Scale the rows</h3>
+              <p>Perspectra divides each entire row by its largest absolute coefficient. Choose that divisor from the eight columns left of the divider, then scale the right side too.</p>
               <pre id="scales" tabindex="0"></pre>
-              <p>In each column, choose the largest absolute entry on or below the diagonal. Swap it into place, then subtract multiples of that pivot row to clear the entries below. Each highlighted row shows the result of the current step.</p>
+              <h3>Choose a pivot and clear the entries below</h3>
+              <p>Scaled partial pivoting is a numerical choice. In the current column, bring the largest absolute entry on or below the diagonal to the pivot position. This keeps the elimination factor at most 1 in magnitude.</p>
+              <p>For row i below pivot k, use Rᵢ ← Rᵢ − (aᵢₖ / aₖₖ) Rₖ. Step through the recorded matrices. The highlight follows the pivot or updated row.</p>
               <div class="trace-controls">
                 <button id="prevFrame" class="btn outline">Previous</button>
                 <select id="traceFrame" aria-label="Elimination step"></select>
@@ -333,20 +354,46 @@
               </div>
               <p id="operation" role="status"></p>
               <pre id="intermediate" tabindex="0" aria-label="Matrix after this operation"></pre>
-            </details>
-            <details>
-              <summary><span>3. Upper triangular system and back-substitution</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
-              <p>Start with row 8. In each row, subtract the terms already solved from the right side, then divide by the diagonal entry.</p>
+              <h3>Solver result · Upper triangular coefficient matrix</h3>
+              <p>Every entry below the diagonal is zero. The solver keeps the diagonal values and uses this system for back-substitution.</p>
               <pre id="triangular" tabindex="0"></pre>
-              <h3>Back-substitution</h3><pre id="substitution" tabindex="0"></pre>
+              <details>
+                <summary>Classroom comparison · Row echelon form (REF)<svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+                <p>Lesson 2.1, p. 37 requires leading ones, each farther right than the one above, with zero rows last. For this comparison only, divide each triangular row by its diagonal entry, including the right side. Reduced row echelon form would also require zeros above every pivot. The solver stops before this extra scaling.</p>
+                <pre id="ref" tabindex="0"></pre>
+              </details>
+              <h3>Back-substitution</h3>
+              <p>Start with row 8. Subtract the terms already solved from the right side, then divide by the diagonal entry. Work upward to recover all eight coefficients.</p>
+              <pre id="substitution" tabindex="0"></pre>
               <h3>Solution vector h</h3><pre id="solution" tabindex="0"></pre>
               <h3>Normalized homography Hₙ</h3><pre id="normalized" tabindex="0"></pre>
-              <p>Restore pixel units with H = Td⁻¹ Hₙ Ts. Its nonzero determinant allows the reverse map H⁻¹ = Ts⁻¹ Hₙ⁻¹ Td.</p>
+              <p>The eight entries of h weight the eight columns of A. Their linear combination should reproduce b. Substitute h into the original equations to check the differences, which can include small roundoff errors.</p>
+              <pre id="residual" tabindex="0"></pre>
             </details>
             <details>
-              <summary><span>4. Numerical verification</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
-              <p>Substitute the solution into all eight equations. The residual A h − b should be close to zero, and both matrix products should approach the identity.</p>
-              <pre id="residual" tabindex="0"></pre>
+              <summary><span>4. Determinants and inverses</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p class="lesson">Lesson 2.2 · p. 15 &nbsp; / &nbsp; Lessons 2.3–2.4 · pp. 20, 67 &nbsp; / &nbsp; Unit 2 LASS · pp. 1–3, 6–8</p>
+              <h3>H · Photo → page</h3>
+              <p>Restore pixel units with H = Td⁻¹ Hₙ Ts. This 3 × 3 matrix maps photo coordinates to the rectangle after division by the third coordinate.</p>
+              <pre id="fullH" tabindex="0" aria-label="Homography"></pre>
+              <h3>Expand along the first row</h3>
+              <p>Delete row i and column j to get the minor matrix Mᵢⱼ. For each 2 × 2 minor use ad − bc. The cofactor Cᵢⱼ = (−1)ⁱ⁺ʲ det(Mᵢⱼ) gives the first row signs +, −, +.</p>
+              <pre id="detWork" class="working" tabindex="0"></pre>
+              <p id="fullDet"></p>
+              <p>A square matrix with zero determinant is singular and has no inverse. A nonzero determinant means it is nonsingular. Multiplying H by any nonzero k preserves the mapped pixels but multiplies det(H) by k³, so its magnitude cannot measure image quality.</p>
+              <h3>Transpose the cofactor matrix to get the adjugate</h3>
+              <div class="inspector-matrices">
+                <section><h3>C · Cofactors</h3><pre id="cofactors" tabindex="0"></pre></section>
+                <section><h3>adj(H) = Cᵀ</h3><pre id="adjugate" tabindex="0"></pre></section>
+              </div>
+              <p>Divide every entry of the adjugate by det(H) to obtain H⁻¹. For example, the cofactor in row 1, column 2 moves to row 2, column 1.</p>
+              <pre id="inverseWork" class="working" tabindex="0"></pre>
+              <h3>H⁻¹ · Page → photo</h3>
+              <p>The engine uses the same formula on a row-scaled version of Hₙ for numerical stability. It undoes the scaling and restores pixel units with H⁻¹ = Ts⁻¹ Hₙ⁻¹ Td. This is the inverse used to find source pixels.</p>
+              <pre id="fullInverse" tabindex="0" aria-label="Inverse homography"></pre>
+              <h3>Check both multiplication orders</h3>
+              <p>Multiply each row by each column. Expect the 3 × 3 identity in both orders, with ones on the diagonal and zeros elsewhere, up to roundoff.</p>
+              <pre id="productWork" class="working" tabindex="0"></pre>
               <div class="inspector-matrices">
                 <section><h3>H H⁻¹</h3><pre id="identity" tabindex="0"></pre></section>
                 <section><h3>H⁻¹ H</h3><pre id="reverseIdentity" tabindex="0"></pre></section>
@@ -356,7 +403,43 @@
               <div class="table-scroll" tabindex="0"><table><thead><tr><th>Corner</th><th>Forward error (px)</th><th>Inverse error (px)</th></tr></thead><tbody id="cornerChecks"></tbody></table></div>
             </details>
             <details>
-              <summary><span>5. Local directions and the Jacobian</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <summary><span>5. Linear transformations</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <p class="lesson">Unit 2 LASS · pp. 22–24 &nbsp; / &nbsp; Lesson 1.3 · p. 59</p>
+              <h3>Classroom example · A vector in ℝ²</h3>
+              <p>Use the lesson vector (2, 1)ᵀ on Cartesian axes with y pointing up. Each operator has the form T(x) = Mx. It preserves addition and scalar multiplication. Changing the example leaves your photo untouched.</p>
+              <div class="trace-controls operator-controls">
+                <label for="operator">Operator</label>
+                <select id="operator">
+                  <option value="identity">Identity</option>
+                  <option value="dilation">Scaling · dilation by 2</option>
+                  <option value="rotation">Rotation · 90° counterclockwise</option>
+                  <option value="reflection">Reflection across the x-axis</option>
+                </select>
+              </div>
+              <div class="operator-demo">
+                <figure>
+                  <svg viewBox="0 0 240 168" aria-hidden="true">
+                    <path stroke="#dbdbe9" d="M20 16V156M48 16V156M76 16V156M104 16V156M132 16V156M160 16V156M188 16V156M216 16V156M20 16H216M20 44H216M20 72H216M20 100H216M20 128H216M20 156H216"/>
+                    <path stroke="#595e76" d="M10 100H222M76 162V8"/>
+                    <text x="227" y="105">x</text><text x="61" y="13">y</text>
+                    <g transform="translate(76 100)">
+                      <path id="outputRay" stroke="#5938ce" stroke-width="3" fill="none"/>
+                      <circle id="outputPin" r="6" fill="#5938ce"/>
+                      <path id="inputRay" stroke="#13766c" stroke-width="3" stroke-dasharray="4 3"/>
+                      <circle id="inputPin" r="8" stroke="#13766c" stroke-width="2" fill="none"/>
+                    </g>
+                  </svg>
+                  <figcaption>Open circle · input &nbsp; / &nbsp; Solid dot · output</figcaption>
+                </figure>
+                <pre id="operatorWork" class="working" aria-live="polite" tabindex="0"></pre>
+              </div>
+              <h3>Project extension · Map your bottom-right pin</h3>
+              <p>These four operators fix the origin and keep parallel lines parallel. A photographed page can have converging sides that need to become parallel. Perspectra multiplies a 3 × 1 homogeneous column by H, then divides by w. Because w can vary with position, this projective map is generally nonlinear in the plane.</p>
+              <pre id="projectionWork" class="working" tabindex="0"></pre>
+              <p>To fill the rectangle, Perspectra goes in reverse. For each output pixel, H⁻¹ finds the source location and bilinear interpolation blends nearby pixels.</p>
+            </details>
+            <details>
+              <summary><span>Advanced · Local directions and the Jacobian</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
               <p>Matrix multiplication by H is linear in homogeneous coordinates. Division by w generally makes the Cartesian mapping nonlinear, so the local directions can change across the page.</p>
               <div class="local-map">
                 <figure><canvas id="localBasis" width="180" height="140" aria-label="Jacobian columns at the source centroid"></canvas><figcaption>Right is +x and down is +y</figcaption></figure>
@@ -365,7 +448,7 @@
               <p>For the projected point p = (u, v), the derivative is Jᵢⱼ = (Hᵢⱼ − pᵢ H₃ⱼ) / w. Each arrow shows a column of J at the mean of the four source pins. Both use the same drawing scale.</p>
             </details>
             <details>
-              <summary><span>6. Full-precision computation report</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
+              <summary><span>Full-precision computation report</span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg></summary>
               <pre id="augMatrixOut" tabindex="0" aria-label="Full computation log">—</pre>
             </details>
           </div>
