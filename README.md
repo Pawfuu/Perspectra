@@ -1,17 +1,14 @@
 <div id="top"></div>
 
 <div align="center">
-
-<img src="Perspectra/docs/assets/perspectra-banner.png" width="100%" alt="Perspectra — See beyond the page. Capture, Rectify, Extract, Learn. Scan the QR code to open the linked web deployment." />
+<img width="2172" height="724" alt="Perspectra_ See Beyond the Page" src="https://github.com/user-attachments/assets/cc309755-f73d-4963-83f7-31ba1577d726" />
 
 <p>
-  <strong>A browser-based document rectification, quality analysis, OCR, and Linear Algebra learning studio.</strong><br>
-  Transform photographed notes into clearer, editable learning materials while exploring the mathematics behind perspective correction.
+  <strong>Transform photographed notes into clearer, editable learning materials while exploring the mathematics behind perspective correction.</strong>
 </p>
 
 <p>
   <strong>Perspectra · MATH 018 — Linear Algebra, Long Examination 2</strong><br>
-  <em>See beyond the page. &bull; Capture. Rectify. Extract. Learn.</em>
 </p>
 
 <a href="#about"><img src="https://img.shields.io/badge/ABOUT-Overview-2563EB?style=for-the-badge" alt="Jump to About the Project" /></a>
@@ -25,13 +22,12 @@
 ---
 
 > [!TIP]
-> **Try it on your phone.** Scan the QR code in the banner or visit the [deployment URL currently listed on the repository](https://perspectra-ten.vercel.app/). **Verify the URL on your phone before distributing the README**; the QR encodes that address, but its availability has not been independently confirmed.
-
+> **Try it on your phone.** Scan the QR code in the banner or visit the [link](https://perspectra-ten.vercel.app/).
 <div id="about"></div>
 
 ## 🚀 About the Project
 
-**Perspectra** is a mobile-friendly, browser-based application built for **MATH 018 — Linear Algebra, Long Examination 2**. Users photograph a document at an angle, place four corner pins around the page, and rectify it with a projective transformation. They can inspect the actual calculations, evaluate the document's image quality, and extract editable English text using OCR.
+**Perspectra** is a mobile-friendly, browser-based application built for **MATH 018 — Linear Algebra, Long Examination 2**. Users photograph or upload a document at an angle, place four corner pins around the page, and rectify it with a projective transformation. They can inspect the actual calculations, evaluate the document's image quality, and extract editable English text using OCR.
 
 Unlike an ordinary scanner workflow, Perspectra makes the mathematics **visible, reproducible, and explainable**. The application implements its own matrix and geometry operations rather than relying on an external math or graphics library.
 
@@ -48,11 +44,7 @@ Perspectra addresses three practical needs:
 - **Understand the transformation:** Reveal Gaussian elimination, matrix inversion, homogeneous coordinates, and actual intermediate calculations.
 - **Reuse study material:** Analyze image quality and turn printed text into an editable document, while keeping the user responsible for verifying OCR mistakes.
 
-### 💡 The Solution
 
-Perspectra connects document capture to learning and editing in one browser-based workflow:
-
-`Upload → Adjust 4 corners → Rectify → Inspect math & quality → Extract text → Export`
 
 > [!IMPORTANT]
 > **Intended users:** Students working with photographed lecture notes, handouts, textbook extracts, classroom whiteboards, and other planar printed documents. The workflow is suitable for demonstrations of projective geometry and numerical methods.
@@ -65,9 +57,12 @@ Perspectra connects document capture to learning and editing in one browser-base
 
 ### 📷 Document Studio — Capture and Rectify
 
+> [!CAUTION]
+> The **quality score is a heuristic estimate**, not a measured OCR accuracy percentage. A noisy or highly textured document may still fool image statistics. An *unrated* document can remain exportable when its geometry is valid.
+
 | Feature | Description |
 | :--- | :--- |
-| **Photo upload and built-in sample** | Upload an image or load the generated MATH 018 demonstration page. |
+| **Photo upload and built-in sample** | Upload an image or load the generated sample in the demonstration page. |
 | **Four adjustable corners** | Position TL, TR, BR, and BL pins; reset the selection or enter precise pixel coordinates. |
 | **Perspective correction** | Construct a 3×3 homography and rectify the page through inverse pixel mapping and bilinear interpolation. |
 | **Geometry safeguards** | Reject folded, crossed, collapsed, or otherwise unusable selections before exporting. |
@@ -84,21 +79,6 @@ Perspectra connects document capture to learning and editing in one browser-base
 | **Local basis visualization** | Explore the locally transformed basis directions, accounting for homogeneous division. |
 | **Computation export** | Copy the full-precision calculation or save `Perspectra-Computation.txt`. |
 
-### 📊 Document Quality Analyzer — Evaluate the Scan
-
-| Measurement | What it helps assess |
-| :--- | :--- |
-| **Sharpness and edge detail** | Whether useful page features appear sufficiently distinct; noise can distort this estimate. |
-| **Brightness and lighting** | Exposure and uneven illumination across the selected page. |
-| **Contrast** | Global or local separation of image intensities. |
-| **Effective resolution** | Available source detail relative to the selected crop and output. |
-| **Noise** | High-frequency image variation that may not represent readable text. |
-| **Crop suitability** | Whether severe stretching, weak content, or insufficient source detail warrants withholding the score. |
-| **Recommendations** | Actionable suggestions based on the actual measurements, not a fixed success badge. |
-
-> [!CAUTION]
-> The **quality score is a heuristic estimate**, not a measured OCR accuracy percentage. A noisy or highly textured document may still fool image statistics. An *unrated* document can remain exportable when its geometry is valid.
-
 ### 🔎 OCR Editor — Extract, Correct, and Export
 
 | Feature | Description |
@@ -109,43 +89,15 @@ Perspectra connects document capture to learning and editing in one browser-base
 | **Basic formatting** | Apply bold, italic, and underline to selected text where supported by the browser. |
 | **Copy and text export** | Copy text, download TXT, or export editable DOCX with basic inline formatting. |
 | **Edit protection** | Confirm before re-extraction replaces manual corrections. |
-
-### 📱 Responsive Experience
-
-Perspectra provides six navigable views: **Home**, **Document Studio**, **Math Explorer**, **Quality Analyzer**, **OCR Editor**, and **Help**. The active document, crop, calculations, and text remain shared as users switch views in the same tab. The workspace adapts from three columns on wide desktops to a single-task mobile flow.
-
 ---
 
 <div id="previews"></div>
-
-## 🎥 Feature Demonstrations & Previews
-
-### Document Studio — Working sample
-
-<div align="center">
-  <img src="Perspectra/docs/assets/document-studio-sample.webp" width="100%" alt="A Perspectra sample showing corner selection, the rectified Linear Algebra page, editable OCR, and the quality inspector." />
-  <br><sub>Screenshot supplied from the project's sample-document workflow. OCR characters are not guaranteed accurate.</sub>
-</div>
-
-### Other screens
-
-| View | What to capture for the final README |
-| :--- | :--- |
-| **Math Explorer** | Actual 8×9 augmented system and recorded elimination steps. |
-| **Quality Analyzer** | Measured sharpness, brightness, contrast, noise, resolution, and improvement suggestions. |
-| **OCR Editor** | Printed-document recognition side by side with corrected text. |
-| **Mobile view** | Upload, corner adjustment, review tabs, and export. |
-
-<!-- Replace this comment with real screenshots/GIFs once they have been captured and reviewed.
-     Avoid including receipts, personal identifiers, or uploaded private documents. -->
 
 ---
 
 <div id="tech-stack"></div>
 
 ## 🧰 Tech Stack
-
-### 🔵 Core Technologies
 
 | Technology | Usage |
 | :--- | :--- |
@@ -203,16 +155,6 @@ With VS Code **Live Server**, open `Perspectra/index.html` and use the address s
 > [!NOTE]
 > OCR confidence describes what the recognition engine believes it found; it does **not** guarantee correct text. Verify prices, equations, numbers, tables, and handwriting carefully. Work is kept in browser memory, so export changes before refreshing.
 
-### Step 4 — Run Tests (Optional for Everyday Use)
-
-With **Node.js 24** installed, from the repository root:
-
-```bash
-npm --prefix Perspectra test
-```
-
-Browser test pages are separate. See [testing documentation](Perspectra/docs/TESTING.md) for the instructions and recorded results. Tests do not need to be deployed to the public website.
-
 ---
 
 <div id="demo"></div>
@@ -229,55 +171,7 @@ The GitHub repository currently advertises the following Vercel address. **Confi
 | 🔎 **OCR Editor** | [Open OCR Editor](https://perspectra-ten.vercel.app/#ocr) |
 | 📁 **Source repository** | [github.com/Pawfuu/Perspectra](https://github.com/Pawfuu/Perspectra) |
 
-**QR code:** The banner contains a QR code for the listed Vercel URL. If the production URL changes, regenerate the banner with the included script:
-
-```bash
-python -m pip install pillow qrcode
-python Perspectra/tools/generate_banner.py --url https://YOUR-VERIFIED-DEPLOYMENT-URL/
-```
-
-Test the QR on your phone after updating the image and before committing it.
-
-### Deploying to Vercel
-
-This repository uses the following settings:
-
-| Setting | Value |
-| :--- | :--- |
-| Git repository | `Pawfuu/Perspectra` |
-| Production branch | `main` |
-| Framework preset | `Other` |
-| Root directory | `Perspectra` |
-| Build command | `npm run build` (defined in project configuration) |
-| Output directory | `dist` |
-
-The build copies `index.html`, `style.css`, `js/`, and `vendor/` into `dist/`. Tests, docs, fixtures, and source package metadata are not part of the published site. See [`Perspectra/vercel.json`](Perspectra/vercel.json) for the project's build configuration.
-
----
-
-<div id="mathematics"></div>
-
-## 🧠 Mathematics Behind Perspectra
-
-A projective homography relates a source point \((x,y)\) to a destination point \((u,v)\):
-
-$$
-\begin{bmatrix}u'\\v'\\w'\end{bmatrix}
-=
-\underbrace{\begin{bmatrix}
-h_{11}&h_{12}&h_{13}\\
-h_{21}&h_{22}&h_{23}\\
-h_{31}&h_{32}&h_{33}
-\end{bmatrix}}_{H}
-\begin{bmatrix}x\\y\\1\end{bmatrix},
-\qquad u=\frac{u'}{w'},\;v=\frac{v'}{w'}.
-$$
-
-Four valid point correspondences yield eight constraints. Perspectra constructs the corresponding linear system, applies coordinate normalization, and solves it using **Gaussian elimination with partial pivoting**. It computes the determinant and inverse, then uses \(H^{-1}\) for destination-to-source pixel mapping with **bilinear interpolation**.
-
-**What the Math Explorer exposes:** input correspondences, normalization matrices, augmented equations, pivot choices, row operations, triangular system, back-substitution, homography, inverse, and reprojection checks. Display rounding does not replace full-precision calculations.
-
-For the complete derivations and numerical limitations, read [MATHEMATICS.md](Perspectra/docs/MATHEMATICS.md).
+**QR code:** The banner contains a QR code for the listed Vercel URL.
 
 ---
 
@@ -296,32 +190,6 @@ For the complete derivations and numerical limitations, read [MATHEMATICS.md](Pe
 | [Testing & freeze results](Perspectra/docs/TESTING.md) | Executed test suites, outcomes, and outstanding coverage. |
 | [MATH 018 report guide](Perspectra/docs/PROJECT_REPORT_GUIDE.md) | Suggested examination evidence and sample computations. |
 
-> [!IMPORTANT]
-> Source code, automated tests, and technical documentation are retained in GitHub for reproducibility. The production build intentionally excludes development-only materials.
-
----
-
-<div id="limitations"></div>
-
-## ⚠️ Known Limitations & Processing Limits
-
-- **OCR:** Handwriting, mathematical notation, real tables, and multi-column layouts can be misrecognized. Editable DOCX exports preserve basic paragraphs, tabs, and inline formatting, **not** faithful original page layouts or native Word equation objects.
-- **Quality rating:** A weighted heuristic, not a measure of OCR accuracy or a guarantee of readability. The analyzer may withhold its rating for weak structure, noise, insufficient detail, or severe stretching.
-- **Perspective correction:** Assumes a planar document with a valid selected quadrilateral. It cannot recover detail already lost to blur, poor capture resolution, or excessive enlargement.
-- **Resolution:** Preview longest side ≤ 620 px. Working and output buffers have a 4096 px side cap and 4,000,000-pixel cap each. Exported dimensions may exceed the effective detail in a selected crop.
-- **Performance:** Image decoding and rectification can use considerable memory or block the main thread on slower phones.
-- **Storage:** Uploaded documents and manual edits are not permanently stored by the app. Download your results before refreshing or closing the tab.
-
----
-
-<div id="credits"></div>
-
-## 👥 Project Information & Acknowledgments
-
-**Project:** Perspectra — See beyond the page.  
-**Course:** MATH 018 — Linear Algebra, Long Examination 2  
-**Source:** [Pawfuu/Perspectra](https://github.com/Pawfuu/Perspectra)
-
 ### References
 
 - [MDN — Canvas API](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API)
@@ -329,9 +197,6 @@ For the complete derivations and numerical limitations, read [MATHEMATICS.md](Pe
 - [Tesseract.js](https://github.com/naptha/tesseract.js)
 - [Vercel documentation](https://vercel.com/docs)
 
-All external dependencies and licenses are acknowledged in the repository. This README documents the application described in the supplied project notes; verify the deployed build and update its screenshots and links as the implementation changes.
-
----
 
 <div align="center">
 
