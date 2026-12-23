@@ -2,20 +2,17 @@
 
 <div align="center">
 <img width="2172" height="724" alt="Perspectra_ See Beyond the Page" src="https://github.com/user-attachments/assets/cc309755-f73d-4963-83f7-31ba1577d726" />
-
-<p>
-  <strong>Transform photographed notes into clearer, editable learning materials while exploring the mathematics behind perspective correction.</strong>
-</p>
-
 <p>
   <strong>Perspectra · MATH 018 — Linear Algebra, Long Examination 2</strong><br>
 </p>
+<p>
+ Transform photographed notes into clearer, editable learning materials while exploring the mathematics behind perspective correction.
+</p>
+
 
 <a href="#about"><img src="https://img.shields.io/badge/ABOUT-Overview-2563EB?style=for-the-badge" alt="Jump to About the Project" /></a>
 <a href="#features"><img src="https://img.shields.io/badge/FEATURES-Explore-7C3AED?style=for-the-badge" alt="Jump to Features" /></a>
-<a href="#demo"><img src="https://img.shields.io/badge/DEMO-Open%20Site-E67E22?style=for-the-badge" alt="Jump to Live Demo" /></a>
 <a href="#installation"><img src="https://img.shields.io/badge/INSTALLATION-Get%20Started-16A34A?style=for-the-badge" alt="Jump to Installation" /></a>
-<a href="#previews"><img src="https://img.shields.io/badge/PREVIEWS-Screenshots-DC3545?style=for-the-badge" alt="Jump to Previews" /></a>
 
 </div>
 
