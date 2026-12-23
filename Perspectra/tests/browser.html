@@ -47,6 +47,26 @@
     const initial = id("srcCoordsText").textContent;
     const selectTab = name => w.document.querySelector('[data-tab="' + name + '"]').click();
     selectTab("math-log");
+    // A closed details element can still give its descendants layout boxes.
+    const visible = name => id(name).checkVisibility();
+    const toggleDetails = name => id(name).closest("details").querySelector("summary").click();
+    const steps = id("mathDetails").querySelectorAll(".math-step");
+    check(steps.length === 4 && [...steps].every((step, i) =>
+      step.querySelector("h2 .step-dot").textContent === String(i + 1)) &&
+      ["cornerPairs","targetSize","rowExample","fullH","fullInverse","fullDet","resultSize",
+        "mathOriginal","mathCorrected"].every(visible) && id("qInvertible").textContent === "Invertible",
+      "four numbered steps expose the live essentials without expanding details");
+    check(!id("tab-math-log").querySelector("details[open]") &&
+      !["edgeRows","sourceT","originalSystem","intermediate","substitution","adjugate","identity",
+        "forwardError","localBasis","augMatrixOut","vectorPlane"].some(visible) &&
+      !/Lesson \d|Unit 2 LASS|pp?\. \d|MATH 018/.test(id("tab-math-log").textContent),
+      "advanced work and classroom controls start collapsed and the walkthrough has no lesson references");
+    const sampleH = id("fullH").textContent, sampleInverse = id("fullInverse").textContent;
+    const sampleRow = id("rowExample").textContent;
+    const original = id("beforeCanvas").toDataURL();
+    check(id("mathOriginal").toDataURL() === original && id("mathCorrected").toDataURL() === png &&
+      id("resultSize").textContent === id("outSizeText").textContent,
+      "Explorer previews match both clean Studio canvases and the output size");
     check(id("fullH").textContent === id("matrixHOut").textContent &&
       id("fullInverse").textContent === id("matrixHInvOut").textContent &&
       id("fullDet").textContent.includes("det(H) = ") && w.document.title.startsWith("Math Explorer"),
@@ -62,12 +82,23 @@
     await until(() => id("copyMathBtn2").textContent === "Copied!");
     check(copied === logText, "copy handler sends the full computation to a test clipboard");
     const trace = id("traceFrame");
+    toggleDetails("originalSystem");
+    toggleDetails("traceFrame");
+    check(visible("originalSystem") && visible("traceFrame") && visible("substitution"),
+      "expandable equation and elimination sections reveal the real computation");
     check(id("cornerPairs").rows.length === 4 && id("cornerChecks").rows.length === 5 &&
       id("originalSystem").textContent.split("\n").length === 8 && id("targetSize").textContent === "377 × 285 px",
       "live coordinates, dimensions, original matrix and four residuals");
     id("nextFrame").click();
     check(id("operation").textContent.includes("pivot") && id("intermediate").querySelector("mark"),
       "pivot selection highlights the current row");
+    id("nextFrame").click();
+    check(sampleRow === "R3 ← R3 − 0.991071 × R1" &&
+      id("operation").textContent.includes("R3 ← R3 − (0.991071) R1") &&
+      logText.includes("R3 ← R3 − (0.9910714285714286) R1"),
+      "the short example matches a recorded elimination and its full-precision factor");
+    id("prevFrame").click();
+    check(trace.selectedIndex === 1, "Previous returns to the first pivot");
     trace.selectedIndex = trace.options.length - 1;
     trace.dispatchEvent(new w.Event("change"));
     check(id("intermediate").textContent === id("triangular").textContent &&
@@ -78,6 +109,13 @@
       id("projectionWork").textContent.includes("(376, 284) px") &&
       id("detWork").textContent.includes("C12") && id("adjugate").textContent.includes("145.434"),
       "sample pins, centroid, separate REF, projection and adjugate are populated");
+    toggleDetails("operator");
+    check(visible("vectorPlane") && visible("operatorWork") &&
+      id("classroom").querySelector("summary").textContent === "Try a Basic Matrix Transformation",
+      "the classroom visualizer opens separately");
+    toggleDetails("operatorRows");
+    check(visible("operatorRows") && id("operatorRows").textContent.includes("Row 1 · x = (0)(2) + (-1)(1) = -1"),
+      "optional classroom arithmetic explains the first coordinate of the rotation");
     for (const [operator, expected] of Object.entries({
       identity:"(2, 1)", dilation:"(4, 2)", rotation:"(-1, 2)", reflection:"(2, -1)"
     })) {
@@ -87,6 +125,34 @@
         id("augMatrixOut").textContent === logText && output.toDataURL() === png,
         operator + " updates only the classroom example");
     }
+    const adjust = (name, value, event) => {
+      id(name).value = value;
+      id(name).dispatchEvent(new w.Event(event));
+    };
+    adjust("vectorX", "-1.5", "input");
+    adjust("reflectionAxis", "y", "change");
+    check(id("operatorWork").textContent.endsWith("Mx = (1.5, 1)ᵀ") &&
+      id("outputPin").cx.baseVal.value === -id("inputPin").cx.baseVal.value,
+      "changing a coordinate and reflection axis updates both the calculation and graph");
+    adjust("operator", "dilation", "change");
+    adjust("scaleFactor", "0.5", "input");
+    check(id("operatorWork").textContent.endsWith("Mx = (-0.75, 0.5)ᵀ"), "fractional scaling updates live");
+    adjust("operator", "rotation", "change");
+    adjust("rotationAngle", "-90", "input");
+    check(id("operatorWork").textContent.endsWith("Mx = (1, 1.5)ᵀ"), "negative angles rotate clockwise");
+    id("resetOperator").click();
+    check(id("operatorWork").textContent.endsWith("Mx = (-1, 2)ᵀ"), "reset restores the initial rotation and vector");
+    toggleDetails("projectionCorner");
+    check(visible("projectionCorner") && !id("classroom").contains(id("projectionCorner")),
+      "the real document projection is separate from the classroom demo");
+    for (const [i, target] of ["(0, 0)", "(376, 0)", "(376, 284)", "(0, 284)"].entries()) {
+      adjust("projectionCorner", i, "change");
+      check(id("projectionWork").textContent.endsWith("Target    = " + target + " px"),
+        "selected document pin " + (i+1) + " shows its own projection");
+    }
+    adjust("projectionCorner", 2, "change");
+    check(id("augMatrixOut").textContent === logText && output.toDataURL() === png,
+      "exploring vectors and projections preserves the report and document");
     selectTab("studio");
     id("qualityDetails").click();
     check(!id("tab-quality").hidden && id("measurements").children.length === 6 &&
@@ -140,6 +206,9 @@
     check(input.toDataURL() !== overlay && output.toDataURL() === png, "overlay changes only the input");
     id("gridToggle").click();
     id("rectifyBtn").click();
+    check(id("mathDetails").hidden && id("mathIntro").textContent.includes("Calculating") &&
+      !id("rowExample").textContent && !id("mathCorrected").width && id("downloadMathBtn").disabled,
+      "pending correction clears the previous result");
     await until(() => !id("downloadBtn").disabled);
     check(output.toDataURL() === png, "repeat correction is stable");
     // Synthetic events do not own a hardware pointer.
@@ -175,6 +244,11 @@
     await until(() => !id("downloadBtn").disabled);
     check(id("vectorWork").textContent.includes("(252, -50)") &&
       id("centerWork").textContent.includes("(243.25, 182.5)"), "moving a pin recomputes vectors and center");
+    check(id("fullH").textContent !== sampleH && id("fullH").textContent === id("matrixHOut").textContent &&
+      id("fullInverse").textContent !== sampleInverse && id("fullInverse").textContent === id("matrixHInvOut").textContent &&
+      id("rowExample").textContent !== sampleRow && id("cornerPairs").rows[0].cells[1].textContent === "(123, 85)" &&
+      id("mathOriginal").toDataURL() === original && id("mathCorrected").toDataURL() === output.toDataURL() &&
+      output.toDataURL() !== png, "a changed crop refreshes both matrices, row example, corners and corrected preview");
     await reloadSample();
     for (const type of ["pointercancel", "lostpointercapture"]) {
       pointer("pointerdown", 95,55);
@@ -198,6 +272,10 @@
     check(!id("errorBox").hidden && id("qWarp").textContent !== "Successful" &&
       id("downloadBtn").disabled && id("copyMathBtn2").disabled &&
       id("matrixHOut").textContent === "—" && output.toDataURL() !== png, "overlap clears stale outputs");
+    check(id("mathDetails").hidden && id("mathIntro").textContent.includes("invalid") &&
+      !id("mathOriginal").width && !id("mathCorrected").width && !id("augMatrixOut").textContent &&
+      !id("fullH").textContent && !id("fullInverse").textContent && !id("resultSize").textContent,
+      "invalid selection clears all mathematical results and previews");
     check(id("qualityLabel").textContent === "Invalid selection" && id("qualityMeasurements").hidden &&
       id("measurements").children.length === 0, "invalid selection has no previous readings");
     pointer("pointerdown", 375,35);
@@ -225,6 +303,9 @@
     ctx.fillRect(0,0,c.width,c.height);
     const file = new File([await new Promise(r => c.toBlob(r))], "white.png", {type:"image/png"});
     upload(file);
+    check(id("mathIntro").textContent.includes("Loading") && id("mathDetails").hidden &&
+      !id("rowExample").textContent && !id("augMatrixOut").textContent && !id("mathCorrected").width,
+      "loading another file hides and clears the old walkthrough");
     id("sampleBtn").click();
     await until(() => !id("downloadBtn").disabled);
     check(output.width === 377, "sample supersedes pending file");
@@ -232,6 +313,10 @@
     await until(() => !id("downloadBtn").disabled);
     check(input.width === 620 && output.width === 1663 && output.height === 1248 &&
       id("qualityScore").textContent === "—", "4032 × 3024 white file uses working crop resolution and is unrated");
+    check(id("mathOriginal").toDataURL() === id("beforeCanvas").toDataURL() &&
+      id("mathOriginal").toDataURL() !== original && id("mathCorrected").width === 620 &&
+      id("fullH").textContent !== sampleH && id("resultSize").textContent === "1663 × 1248 px" &&
+      !id("mathDetails").querySelector("details[open]"), "new document replaces the previews, matrices and dimensions");
     check(id("qualityLabel").textContent === "Unrated" && id("selectionStats").textContent.includes("2309 × 1732") &&
       id("measurements").textContent.includes("255 / 255") &&
       id("measurements").querySelectorAll("summary .neutral").length === 6 && id("detailScore").textContent === "—",
@@ -243,6 +328,7 @@
     const report = await (await fetch(download[1])).text();
     check(download[0] === "Perspectra-Computation.txt" && report === id("augMatrixOut").textContent &&
       report.includes("white.png") && report.includes("1663 × 1248 px") && !report.includes("MATH 018 sample") &&
+      !report.includes("Sample document") &&
       trace.selectedIndex === 0, "new upload resets the stepper and downloads its own full-precision report");
     const blob = await new Promise(r => output.toBlob(r));
     const bitmap = await createImageBitmap(blob);
@@ -296,6 +382,12 @@
     id("clearBtn").click();
     check(!id("inputEmpty").hidden && !id("srcCoordsText").textContent &&
       !id("imageUpload").files.length && !input.width && !output.width, "clear releases file, pixels and pin text");
+    selectTab("math-log");
+    adjust("operator", "identity", "change");
+    check(id("mathDetails").hidden && id("mathIntro").textContent.includes("upload") &&
+      id("downloadMathBtn").disabled && visible("operatorWork") &&
+      id("operatorWork").textContent.endsWith("Mx = (2, 1)ᵀ"), "classroom demo works without a document");
+    id("backStudio").click();
     id("sampleBtn").click();
     await until(() => !id("downloadBtn").disabled);
     check(output.toDataURL() === png, "reload sample exactly");

@@ -83,6 +83,19 @@ test("Unit 2 plane operators act on the classroom column (2, 1)ᵀ", () => {
   }
 });
 
+test("interactive plane operators use the current vector and parameters", () => {
+  const input = [-2.5, 1.5];
+  compare(classroomTransform("reflection", input, { axis:"y" }).output, [2.5, 1.5]);
+  compare(classroomTransform("dilation", input, { scale:0.25 }).output, [-0.625, 0.375]);
+  compare(classroomTransform("rotation", input, { degrees:-90 }).output, [1.5, 2.5]);
+  compare(classroomTransform("rotation", [1,1], { degrees:45 }).output, [0, Math.SQRT2]);
+  for (let degrees = -180; degrees <= 180; degrees += 5) {
+    const { output } = classroomTransform("rotation", input, { degrees });
+    close(Math.hypot(...output), Math.hypot(...input));
+  }
+  assert.deepEqual(input, [-2.5, 1.5]);
+});
+
 test("scaled partial pivoting swaps rows, preserves input and rejects singular systems", () => {
   const A = [[0,2],[1,1]], b = [4,3], steps = [];
   compare(solveGauss(A, b, steps), [1,2]);

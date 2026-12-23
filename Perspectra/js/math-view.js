@@ -43,27 +43,80 @@ function renderVectors({ corners, log, target }, { vectors, workingLengths }) {
   set("centerWork", `¼(A + B + C + D)\n≈ ¼[${corners.map(pair).join(" + ")}]\n≈ ${pair(log.center)}`);
 }
 
+const plane = byId("vectorPlane");
+const vectorX = byId("vectorX"), vectorY = byId("vectorY");
+const unit = 26; // SVG units per Cartesian grid square.
+
 /** Changing this classroom operator never edits the rectification or its report. */
 function renderOperator() {
-  const { matrix, input, output } = classroomTransform(byId("operator").value);
+  const operator = byId("operator").value;
+  const degrees = byId("rotationAngle").valueAsNumber;
+  const scale = byId("scaleFactor").valueAsNumber;
+  const axis = byId("reflectionAxis").value;
+  const { matrix, input, output } = classroomTransform(operator,
+    [vectorX.valueAsNumber, vectorY.valueAsNumber], { degrees, scale, axis });
+  byId("angleControl").hidden = operator !== "rotation";
+  byId("scaleControl").hidden = operator !== "dilation";
+  byId("axisControl").hidden = operator !== "reflection";
+  set("angleValue", degrees + "°");
+  set("scaleValue", scale + "×");
+  set("vectorXValue", input[0]);
+  set("vectorYValue", input[1]);
+  set("operatorHint", {
+    identity: "Identity leaves both coordinates unchanged. The two points overlap.",
+    dilation: "Multiply both coordinates by the scale factor. A factor below 1 shortens the vector.",
+    rotation: "Positive angles turn counterclockwise. Rotation preserves length.",
+    reflection: axis === "x" ? "Keep x and reverse the sign of y." : "Keep y and reverse the sign of x."
+  }[operator]);
+  // A diagonal vector rotated onto an axis can leave a tiny trigonometric residual.
+  const display = value => Math.abs(value) < 1e-12 ? "0" : rounded(value);
+  const relation = operator === "rotation" && degrees % 90 !== 0 ? "≈" : "=";
+  set("vectorInput", "○ Input " + point(input));
+  set("vectorOutput", "● Output " + point(output, display));
   set("operatorWork", [
-    "M (2 × 2)", formatMatrix(matrix), "",
+    "M (2 × 2)", formatMatrix(matrix, display), "",
     "x = " + point(input) + "ᵀ",
-    ...matrix.map((row, i) => `Row ${i+1} · x = ${dotWork(row, input)} = ${output[i]}`),
-    "Mx = " + point(output) + "ᵀ"
+    "Mx " + relation + " " + point(output, display) + "ᵀ"
   ].join("\n"));
-  // Each Cartesian unit spans one grid square. SVG's y direction is reversed.
+  set("operatorRows", matrix.map((row, i) =>
+    `Row ${i+1} · x = ${dotWork(row, input)} ${relation} ${display(output[i])}`).join("\n"));
   for (const [name, [x, y]] of [["input", input], ["output", output]]) {
-    byId(name + "Ray").setAttribute("d", `M0 0 L${28*x} ${-28*y}`);
-    byId(name + "Pin").setAttribute("cx", 28*x);
-    byId(name + "Pin").setAttribute("cy", -28*y);
+    byId(name + "Ray").setAttribute("d", `M0 0 L${unit*x} ${-unit*y}`);
+    byId(name + "Pin").setAttribute("cx", unit*x);
+    byId(name + "Pin").setAttribute("cy", -unit*y);
   }
 }
+renderOperator();
 byId("operator").onchange = renderOperator;
+byId("reflectionAxis").onchange = renderOperator;
+const sliders = [vectorX, vectorY, byId("rotationAngle"), byId("scaleFactor")];
+for (const slider of sliders) slider.oninput = renderOperator;
+byId("resetOperator").onclick = () => {
+  for (const slider of sliders) slider.value = slider.defaultValue;
+  byId("operator").value = "rotation";
+  byId("reflectionAxis").value = "x";
+  renderOperator();
+};
+
+/** Invert the responsive SVG transform, then snap to the sliders' half-unit steps. */
+function moveVector(event) {
+  const pointer = new DOMPoint(event.clientX, event.clientY).matrixTransform(plane.getScreenCTM().inverse());
+  vectorX.valueAsNumber = Math.round(2 * pointer.x / unit) / 2;
+  vectorY.valueAsNumber = Math.round(-2 * pointer.y / unit) / 2;
+  renderOperator();
+}
+plane.onpointerdown = event => {
+  if (!event.isPrimary || event.button !== 0 || !event.target.matches("#vectorPad, #inputPin")) return;
+  plane.setPointerCapture(event.pointerId);
+  moveVector(event);
+};
+plane.onpointermove = plane.onpointerup = event => {
+  if (plane.hasPointerCapture(event.pointerId)) moveVector(event);
+};
 
 function renderInverse(result, data) {
-  const { H, inverse, determinant, corners } = result;
-  const { cofactors, adjugate, identity, homogeneous, checks } = data;
+  const { H, inverse, determinant } = result;
+  const { cofactors, adjugate, identity } = data;
   set("detWork", determinantSteps(result, data, rounded));
   set("cofactors", formatMatrix(cofactors, rounded));
   set("adjugate", formatMatrix(adjugate, rounded));
@@ -73,13 +126,18 @@ function renderInverse(result, data) {
     `        ≈ ${rounded(adjugate[1][0] / determinant)}`
   ].join("\n"));
   set("productWork", "(H H⁻¹)₁₁ ≈ " + dotWork(H[0], inverse.map(row => row[0])) + " ≈ " + rounded(identity[0][0]));
+}
+
+function renderProjection({ corners, target }, checks) {
+  const i = Number(byId("projectionCorner").value);
+  const { homogeneous, forward } = checks[i];
   const [a, b, w] = homogeneous.map(rounded);
   set("projectionWork", [
-    "(a, b, w)ᵀ = H " + pair([...corners[2], 1]) + "ᵀ",
+    "(a, b, w)ᵀ = H " + pair([...corners[i], 1]) + "ᵀ",
     "          ≈ " + pair(homogeneous) + "ᵀ",
     `(a/w, b/w) ≈ (${a} / ${w}, ${b} / ${w})`,
-    "          ≈ " + pair(checks[2].forward) + " px",
-    "Target    = " + pair(result.target.corners[2]) + " px"
+    "          ≈ " + pair(forward) + " px",
+    "Target    = " + pair(target.corners[i]) + " px"
   ].join("\n"));
 }
 
@@ -103,6 +161,26 @@ select.onchange = () => showFrame(select.selectedIndex);
 byId("prevFrame").onclick = () => showFrame(select.selectedIndex - 1);
 byId("nextFrame").onclick = () => showFrame(select.selectedIndex + 1);
 
+function renderRowExample(steps) {
+  const { row, col, factor } = steps.find(step => step.type === "eliminate");
+  const multiple = rounded(Math.abs(factor));
+  const target = row + 1, pivot = col + 1;
+  set("rowExample", `R${target} ← R${target} ${factor < 0 ? "+" : "−"} ${multiple} × R${pivot}`);
+  const action = factor < 0 ? "Add" : "Subtract";
+  const direction = factor < 0 ? "to" : "from";
+  set("rowExplanation", `${action} ${multiple} times row ${pivot} ${direction} row ${target}. ` +
+    `This gives a zero in column ${pivot} of row ${target} without changing the solution.`);
+}
+
+// Copy the Studio's clean canvases at preview size, without pins or grid lines.
+function preview(id, source) {
+  const canvas = byId(id);
+  const scale = Math.min(1, 620 / Math.max(source.width, source.height));
+  canvas.width = Math.max(1, Math.round(source.width * scale));
+  canvas.height = Math.max(1, Math.round(source.height * scale));
+  canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
+}
+
 /** Use the same Jacobian and residuals as the Studio diagram and full report.
  * @param {object|null} result Committed rectification, or null during invalidation.
  * @param {object} [data] Checks and frames for this exact result, when present.
@@ -114,7 +192,10 @@ export function renderComputation(result, data) {
   frames = [];
   select.replaceChildren();
   if (!result) {
-    for (const element of document.querySelectorAll(".derivation pre, .derivation tbody, .derivation p[id], #targetSize")) {
+    byId("projectionCorner").onchange = null;
+    for (const details of document.querySelectorAll("#mathDetails details[open]")) details.open = false;
+    for (const canvas of document.querySelectorAll(".result-pair canvas")) canvas.width = 0;
+    for (const element of document.querySelectorAll("#mathDetails :is(pre, tbody, p[id], code), #targetSize, #resultSize")) {
       element.replaceChildren();
     }
     return;
@@ -123,11 +204,15 @@ export function renderComputation(result, data) {
   const { scales, solved, triangular, checks, dx, dy, mappedCenter } = data;
   renderVectors(result, data);
   renderInverse(result, data);
-  renderOperator();
+  byId("projectionCorner").onchange = () => renderProjection(result, checks);
+  renderProjection(result, checks);
   set("targetSize", dimensions(target));
+  set("resultSize", dimensions(target));
+  preview("mathOriginal", byId("beforeCanvas"));
+  preview("mathCorrected", byId("outputCanvas"));
   set("sourceDimensions", "Source " + dimensions(source) + " · Working image " + dimensions(working) +
     " · Destination " + dimensions(target));
-  table("cornerPairs", corners.map((p, i) => ["ABCD"[i] + " · " + labels[i], point(p), point(target.corners[i])]));
+  table("cornerPairs", corners.map((p, i) => ["ABCD"[i] + " · " + labels[i], pair(p), point(target.corners[i])]));
   set("sourceT", formatMatrix(log.sourceT, rounded));
   set("targetT", formatMatrix(log.targetT, rounded));
   table("normalizedPairs", log.sourcePoints.map((p, i) =>
@@ -143,6 +228,7 @@ export function renderComputation(result, data) {
   set("originalSystem", augmented(data.system));
   set("scales", scales.map(s => operation(s, rounded)).join("\n"));
   frames = data.frames;
+  renderRowExample(frames);
   frames.forEach((s, i) => {
     const name = s.type === "scaled" ? "Scaled rows" : s.type === "pivot" ?
       "Pivot " + (s.col + 1) : "Clear R" + (s.row + 1) + ", C" + (s.col + 1);

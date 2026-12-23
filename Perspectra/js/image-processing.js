@@ -81,7 +81,7 @@ export function rectifyImage(image, corners) {
   const pixels = warp(image.pixels, image.source, target, solution.inverse);
   const size = ({ width, height }) => ({ width, height });
   return { ...solution, corners: corners.map(p => [...p]), target, pixels,
-    documentName: image.original?.name ?? (image.original ? "MATH 018 sample" : "Document"),
+    documentName: image.original?.name ?? (image.original ? "Sample document" : "Document"),
     source: size(image.source), working: size(image.pixels) };
 }
 

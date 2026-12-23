@@ -41,15 +41,18 @@ export function cofactorExpansion(H) {
   return { cofactors, adjugate };
 }
 
-/** Unit 2 LASS, pp. 23–24. Use exact quarter-turn entries and Cartesian axes. */
-export function classroomTransform(operator) {
+/** Apply one plane operator to an independent Cartesian column vector. */
+export function classroomTransform(operator, input = [2, 1], { degrees = 90, scale = 2, axis = "x" } = {}) {
+  const radians = degrees * Math.PI / 180;
+  // Keep quarter turns exact so a point on an axis stays on an axis.
+  const cos = degrees % 90 === 0 ? Math.round(Math.cos(radians)) : Math.cos(radians);
+  const sin = degrees % 90 === 0 ? Math.round(Math.sin(radians)) : Math.sin(radians);
   const matrix = {
     identity: [[1, 0], [0, 1]],
-    dilation: [[2, 0], [0, 2]],
-    rotation: [[0, -1], [1, 0]],
-    reflection: [[1, 0], [0, -1]]
+    dilation: [[scale, 0], [0, scale]],
+    rotation: [[cos, -sin], [sin, cos]],
+    reflection: axis === "x" ? [[1, 0], [0, -1]] : [[-1, 0], [0, 1]]
   }[operator];
-  const input = [2, 1];
   return { matrix, input, output: multiply(matrix, input.map(x => [x])).flat() };
 }
 
@@ -107,7 +110,8 @@ export function computation({ corners, target, H, inverse, log, source, working 
   const checks = corners.map((p, i) => {
     const q = target.corners[i];
     const forward = transformPoint(H, ...p), backward = transformPoint(inverse, ...q);
-    return { forward, backward, error: distance(forward, q), inverseError: distance(backward, p) };
+    const homogeneous = multiply(H, [...p, 1].map(x => [x])).flat();
+    return { forward, backward, homogeneous, error: distance(forward, q), inverseError: distance(backward, p) };
   });
   const [dx, dy] = basisAt(H, center);
   const triangular = steps.find(s => s.type === "triangular").matrix;
@@ -118,8 +122,8 @@ export function computation({ corners, target, H, inverse, log, source, working 
   const residual = A.map((row, i) => row.reduce((sum, x, j) => sum + x * h[j], 0) - b[i]);
   return {
     vectors: cornerVectors(corners), workingLengths, ...cofactorExpansion(H),
-    // The bottom-right destination has two nonzero coordinates to divide out.
-    homogeneous: multiply(H, [...corners[2], 1].map(x => [x])).flat(),
+    // Keep the report's worked example fixed when exploring other pins.
+    homogeneous: checks[2].homogeneous,
     system: A.map((row, i) => [...row, b[i]]),
     scales: steps.filter(s => s.type === "scale"),
     frames: steps.filter(s => s.matrix && s.type !== "triangular"),
@@ -140,18 +144,18 @@ export function mathSummary(result, data = computation(result)) {
   const { system, frames, scales, triangular, solved, checks, residual, identity, reverseIdentity, dx, dy, mappedCenter } = data;
   const augmented = rows => formatMatrix(rows, String, true);
   return [
-    "Perspectra • MATH 018 • Perspective rectification",
+    "Perspectra • Perspective rectification",
     "Document " + JSON.stringify(documentName),
     "Source " + dimensions(source) + " · Working " + dimensions(working) + " · Destination " + dimensions(target),
     "Pixel centers, x rightward and y downward. Each span includes both endpoints.",
     ...corners.map((p, i) => labels[i] + "  " + point(p) + " → " + point(target.corners[i])),
-    "", "1. Plane vectors · Lessons 1.1 and 1.2",
+    "", "1. Plane vectors",
     "At each source pin, a points to the next pin and b to the previous pin.",
     ...data.vectors.map((v, i) => labels[i] + "  a = " + point(v.a) + "  b = " + point(v.b) +
       "  ‖a‖ = " + v.length + " px  a·b = " + v.dot + "  angle = " + v.angle + "°"),
     "Mean of four source pins = " + point(log.center),
     "Working edge lengths (top, right, bottom, left) in px = " + point(data.workingLengths),
-    "", "2. Matrices and linear systems · Lessons 1.3 and 2.1",
+    "", "2. Matrices and linear systems",
     "Project extension · Normalization and homography equations",
     "Translate each centroid to the origin and scale mean distance to √2.",
     "Source normalization Ts", formatMatrix(log.sourceT),
@@ -159,7 +163,7 @@ export function mathSummary(result, data = computation(result)) {
     ...log.sourcePoints.map((p, i) => labels[i] + "  " + point(p) + " → " + point(log.targetPoints[i])),
     "Normalized coordinates (x, y) → (u, v). Hn uses row-major h1 to h8, h9 = 1.",
     equations, "", "Original 8×9 augmented matrix [A | b]", augmented(system),
-    "", "3. Gaussian elimination · Lesson 2.1",
+    "", "3. Gaussian elimination",
     "Numerical choice · Scaled partial pivoting",
     "Divide each row by its largest absolute coefficient, excluding b when choosing the divisor.",
     ...scales.map(s => operation(s)),
@@ -171,9 +175,9 @@ export function mathSummary(result, data = computation(result)) {
     "Solution vector h = " + point(log.h) + "ᵀ",
     "Normalized Hn", formatMatrix(log.normalized),
     "A h − b = " + point(residual) + "ᵀ",
-    "", "Classroom comparison only · REF (Lesson 2.1, p. 37)",
+    "", "Classroom comparison · Row echelon form (REF)",
     "Divide each triangular row, including its right side, by its diagonal entry.", augmented(data.ref),
-    "", "4. Determinants and inverses · Lessons 2.2–2.4 and Unit 2 LASS",
+    "", "4. Determinants and inverses",
     "H projects source points onto the rectified page. Divide by the third coordinate.",
     "(a, b, w)ᵀ = H (x, y, 1)ᵀ    (u, v) = (a / w, b / w)",
     "H = Td⁻¹ Hn Ts", formatMatrix(H), determinantSteps(result, data),

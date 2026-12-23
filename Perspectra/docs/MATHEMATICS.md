@@ -41,6 +41,10 @@ The first row gives C₁₁ = 1(3) − 0(−2) = 3, C₁₂ = −[1(3) − 0(0)]
 
 ### Linear transformations · Unit 2 LASS, PDF pp. 22–24
 
+Open **Try a Basic Matrix Transformation** in Math Explorer. This optional 2 × 2 example works even without a document. Its controls affect only the example, leaving the selected corners, 3 × 3 homography, image and report unchanged.
+
+Drag the open circle, tap inside the shaded square or use the x and y sliders. Each coordinate moves in half-unit steps from −3 to 3. The purple dot shows the result. Adjust the rotation angle, choose a scale factor or switch the reflection axis. **Reset** restores (2, 1) and a counterclockwise 90° turn. The y-axis reflection extends the x-axis example by reversing x and keeping y.
+
 A linear transformation satisfies T(u + v) = T(u) + T(v) and T(αu) = αT(u). For the column x = (2, 1)ᵀ, compute T(x) = Mx using Cartesian axes with y upward. Each pair of brackets below lists the two rows of M.
 
 | Classroom operator | Matrix | Image of x |
@@ -57,13 +61,22 @@ For example, the rotation gives 0(2) − 1(1) = −1 in the first row and 1(2) +
 1. Subtract adjacent source pins to describe the photographed edges. The live angles explain the geometry. The working-image norms estimate the output dimensions.
 2. Use the projective model below to produce an ordinary linear system in eight unknown coefficients. Solve it with the recorded row operations and back-substitution. Multiplying A by h should reproduce b to within roundoff.
 3. Arrange the solution into Hₙ and restore pixel units. A cofactor expansion of the resulting H explains its determinant. The displayed inverse comes from the engine's normalized calculation. The Explorer also computes Cᵀ/det(H) for an illustrative entry and verifies both full products using the actual inverse.
-4. Map the bottom-right pin using H. Its output should agree with the last column and row of the rectangle. For the image itself, go backward with H⁻¹ to locate a color for every output pixel.
+4. Choose a document pin to see how H maps it to the rectangle. The report keeps the bottom-right example, whose output should agree with the last column and row. For the image itself, go backward with H⁻¹ to locate a color for every output pixel.
 
 The model assumes one flat page and a pinhole-like perspective view. It cannot infer a sheet’s physical dimensions or undo curved paper and lens distortion from four points alone. All coordinates below refer to **pixel centers**, with x increasing rightward and y downward.
 
-### Using Math Explorer for examination documentation
+### Reading Math Explorer
 
-Open **Math Explorer** after rectifying the image. Expand **Gaussian elimination** and use the selector or Previous and Next buttons. The starting frame contains all scaled rows. Each subsequent frame shows the matrix immediately after the displayed pivot selection or elimination. The highlighted row is the pivot row after a swap or the updated row after subtraction. The last frame agrees with the upper triangular system shown below it.
+Open **Math Explorer** after correcting a page in Document Studio. All four steps use the same selected corners and corrected image. The overview rounds numbers for readability.
+
+| Step | Visible by default | Expand for details |
+| --- | --- | --- |
+| 1. Four Document Corners | Four source and destination pairs, edge vectors explained, output size | Working dimensions, edge lengths, dot products, angles, size calculation and center |
+| 2. Equations and Gaussian Elimination | How the eight equations form an 8 × 8 system, the first recorded row replacement and how back-substitution works | Normalization, equations, the 8 × 9 augmented matrix, scaling, pivot choices, all elimination frames, triangular system, separate REF comparison, substitutions and residual |
+| 3. Transformation Matrix and Inverse | H, its determinant, invertibility and H⁻¹ | Cofactors, adjugate, both identity products and corner errors. **Map a document corner** also offers a pin selector and a nested Jacobian diagram. |
+| 4. Corrected Result | Original and corrected previews, output dimensions and inverse pixel sampling | Full-precision computation report |
+
+In step 2, expand **All row operations and back-substitution**. Use the selector or **Previous** and **Next**. The starting frame contains all scaled rows. Each subsequent frame shows the matrix immediately after a pivot selection or elimination. The highlight follows the pivot or updated row. The last frame agrees with the upper triangular system shown below it.
 
 **Save report** downloads the same UTF-8 text shown under **Full-precision computation report** and sent by **Copy all steps**. Each calculation is tied to the committed crop. It includes the filename, source and working sizes, destination raster, pixel and normalized corner pairs, equations, matrix snapshots, substitutions, pixel maps, local derivatives and numerical checks. The report describes the corrected image used for PNG. OCR can privately re-sample a more detailed region without replacing this calculation. A new selection clears the old walkthrough and disables its export while correction is pending or invalid.
 

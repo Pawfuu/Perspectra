@@ -141,7 +141,7 @@ function workflow(state, adjusting) {
 }
 
 const introductions = {
-  "math-log": "Inspect the transformation for your selected corners.",
+  "math-log": "See how four corners become a flat page.",
   quality: "Review the measured image conditions and the estimated readability.",
   ocr: "Compare the corrected page with your editable English text.",
   help: "Learn how to correct, inspect and transcribe a page."
@@ -180,7 +180,7 @@ function showView(state) {
   document.querySelector(".page-head").hidden = view === "home";
   const name = byId("documentName");
   name.hidden = view === "home" || view === "help" || !image || !!processing;
-  name.textContent = image?.original?.name || "MATH 018 sample";
+  name.textContent = image?.original?.name || "Sample document";
   byId("studioActions").hidden = !studio;
   byId("backStudio").hidden = studio;
   document.body.dataset.panel = panel;
@@ -260,17 +260,15 @@ let paintedResult;
 function paintResult(result, image) {
   if (paintedResult === result) return;
   paintedResult = result;
-  byId("qInvertible").textContent = result ? "Nonsingular" : "—";
+  // A committed result has passed the nonzero determinant and inverse checks.
+  byId("qInvertible").textContent = result ? "Invertible" : "—";
   byId("qWarp").textContent = result ? "Successful" : "Pending";
   byId("mathDetails").hidden = !result;
-  byId("mathIntro").textContent = result ?
-    "Follow your selected corners through the calculation. The walkthrough rounds values for reading. Copy or save the report for full precision. Page references use PDF page numbers." :
-    "Rectify a document in the Studio to see the calculation.";
   if (!result) {
     renderComputation(null);
     output.getContext("2d").clearRect(0, 0, output.width, output.height);
     basisCtx.clearRect(0, 0, basisCanvas.width, basisCanvas.height);
-    for (const id of ["outSizeText","matrixHOut","matrixHInvOut","detBadge","augMatrixOut","forwardError","fullH","fullInverse","fullDet"]) {
+    for (const id of ["outSizeText","matrixHOut","matrixHInvOut","detBadge","forwardError","fullDet"]) {
       byId(id).textContent = "—";
     }
     return;
@@ -282,12 +280,9 @@ function paintResult(result, image) {
   sizeCanvas(before, image.preview);
   before.getContext("2d").drawImage(image.preview, 0, 0);
   byId("outSizeText").textContent = pixels.width + " × " + pixels.height + " px";
-  byId("matrixHOut").textContent = previewMatrix(H);
-  byId("matrixHInvOut").textContent = previewMatrix(inverse);
-  byId("fullH").textContent = previewMatrix(H);
-  byId("fullInverse").textContent = previewMatrix(inverse);
-  byId("fullDet").textContent = "det(H) = " + determinant;
-  byId("detBadge").textContent = "det(H) = " + Number(determinant.toPrecision(7));
+  byId("fullH").textContent = byId("matrixHOut").textContent = previewMatrix(H);
+  byId("fullInverse").textContent = byId("matrixHInvOut").textContent = previewMatrix(inverse);
+  byId("fullDet").textContent = byId("detBadge").textContent = "det(H) = " + Number(determinant.toPrecision(7));
   byId("forwardError").textContent = log.forwardError.toExponential(2) + " px";
   const data = computation(result);
   drawBasisDiagram(data);
@@ -412,6 +407,12 @@ export function render(state) {
   byId("outputEmpty").querySelector("span").textContent = processing === "rectifying" ? "Rectifying…" :
     processing ? "Loading image…" : image ? "Adjust the four corners to see a result." : "Rectify a page to preview it here.";
   renderQuality(valid ? result.quality : null, processing || drag?.previous ? "" : state.selectionError);
+  byId("mathIntro").textContent = processing === "loading" ? "Loading the new image…" :
+    processing === "rectifying" ? "Calculating the correction for these corners…" :
+    valid ? "Values are rounded here. Copy or save the report for full precision." :
+    !image ? "Open Document Studio to upload a photo or load the sample." :
+    state.selectionError ? "This selection is invalid. Adjust the corners in Document Studio." :
+    "Finish adjusting the corners to see the calculation.";
   paintResult(valid ? result : null, image);
   renderProof(state, valid);
   if (valid) byId("outSizeText").textContent = compare ? "Original image" : output.width + " × " + output.height + " px";
