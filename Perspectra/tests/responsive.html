@@ -122,8 +122,15 @@
       fits("zoom");
       id("zoom").close();
       go("math-log");
-      for (const details of id("mathDetails").querySelectorAll("details")) details.open = true;
-      fits("math");
+      const disclosures = id("tab-math-log").querySelectorAll("details");
+      for (const details of disclosures) details.open = false;
+      fits("math overview");
+      for (const panel of [id("cornerPairs").closest(".table-scroll"), id("fullH"), id("fullInverse"),
+        id("mathOriginal"), id("mathCorrected")]) {
+        check(visible(panel) && panel.scrollWidth <= panel.clientWidth + 1, "overview fits " + panel.id);
+      }
+      for (const details of disclosures) details.open = true;
+      fits("expanded math and classroom demo");
       const matrix = id("augMatrixOut");
       check(w.getComputedStyle(matrix).overflowX === "auto", "matrix scroll container");
       if (mobile) {

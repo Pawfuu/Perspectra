@@ -27,8 +27,9 @@ Use this as a planning and verification guide for the group's own PDF. It follow
 ## Suggested screenshot sequence
 
 - Studio with the original pins, projected grid, corrected sample and destination size visible.
-- Math Explorer with corner pairs, original augmented matrix and one highlighted elimination. Include the operation and enough of the matrix to verify it.
-- Final H, H⁻¹, determinant and the four corner errors for the same selection. Annotate the Jacobian's source anchor.
+- Math Explorer with the corner pairs from step 1. In step 2, expand **Equations and augmented matrix** and **All row operations and back-substitution**. Capture the original system and one highlighted elimination with enough of the matrix to verify it.
+- Final H, H⁻¹ and determinant from step 3. Expand **Determinant, inverse and numerical checks** for the four corner errors. Open **Map a document corner** to find the advanced Jacobian diagram and annotate its source anchor.
+- Original and corrected previews in step 4, including the output size for the same selection.
 - A crossed or overlapping selection with exports disabled, followed by Reset and the repaired output.
 - Quality Analyzer with raw measurements and the OCR editor with an actual corrected transcription. Use a non-sensitive image. Check report filenames before sharing.
 
